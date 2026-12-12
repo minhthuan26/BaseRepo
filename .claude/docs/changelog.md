@@ -21,3 +21,9 @@ Mỗi sprint khi đóng sẽ có một version và một git tag `sprint-<số>`
 - 2026-11-16 — N4-2 (ConfigEnv: giao diện hai lưới System/User, thao tác theo lưới đang chọn, picker khôi phục theo scope): code xong (1 vòng), test tự động PASS (harness 29/29), review APPROVE (5 minor), nhưng còn chạy tay checklist AC4–AC9 (Administrator) nên giữ 🟡. Xem `tasks/N4-2-giao-dien-hai-luoi-system-user/06-handover.md`. Chưa commit.
 - 2026-11-16 — N4-1, N4-2, N4 ✅ và N6 ✅: người dùng chạy tay checklist ConfigEnv (loader/UI không đứng, hai lưới System/User, thêm/sửa/xóa/khôi phục theo scope, backup) và xác nhận đạt. Code ở commit `8d9116e`, `b70457a`, `27c7c19`.
 - 2026-11-15 — Khởi tạo roadmap (roadmap-init): 7 module, việc tồn đọng M1–M21 rút từ code + Progress Log `claude.md`; mã N kế tiếp: N1.
+- 2026-12-13 — Thêm N8 (nền tảng Login / Portal module / Thông báo realtime) vào roadmap; yêu cầu đang nháp, chờ chốt.
+- 2026-12-13 — N8: chốt yêu cầu, tách 13 task và viết spec (chờ duyệt); đề xuất N9, N10; ghi hướng web đăng ký hiến máu công khai vào M21.
+- 2026-12-13 — N8: người dùng duyệt 13 spec (N8-1..N8-13); chưa code.
+- 2026-12-13 — N11: thêm Analyzer (đo performance API), nháp yêu cầu; N12: đề xuất xử lý queue heartbeat không có consumer.
+- 2026-12-13 — N11: chốt yêu cầu, tách 8 task và viết spec (chờ duyệt).
+- 2026-12-13 — N11: người dùng duyệt 8 spec (N11-1..N11-8); chưa code.

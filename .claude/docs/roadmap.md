@@ -1,6 +1,6 @@
 # Roadmap — BaseRepo
 
-> **Cập nhật:** 2026-11-16 (N4, N6 ✅) · **Phiên bản mới nhất:** v0.0.0 · **Lịch sử:** [changelog.md](changelog.md)
+> **Cập nhật:** 2026-12-13 (thêm N8, N11, N12) · trước đó 2026-12-05 (thêm N7) · trước đó 2026-11-16 (N4, N6 ✅) · **Phiên bản mới nhất:** v0.0.0 · **Lịch sử:** [changelog.md](changelog.md)
 > **Ký hiệu:** ✅ xong · 🟡 làm một phần · ⬜ chưa làm · 🔑 cần credential/hạ tầng ngoài · 🏗️ subsystem lớn
 > **Quy tắc cập nhật file này:** [.claude/rules/roadmap-sync.md](../rules/roadmap-sync.md)
 
@@ -21,7 +21,7 @@ Mục lục: [1. Tiến độ](#1-tổng-quan-tiến-độ) · [2. Việc còn l
 | 2 | Site: RBAC + multi-tenant | 🟡 | M9 RequireFunction cho Site · 🔑 M11 test cách ly 2 Site |
 | 3 | AdministrativeUnit (Province/Ward) | 🟡 | M5 template import · 🔑 M13 chạy SQL + seed + test |
 | 4 | Booking: Quản lý thuê sân (SportsBooking) | 🟡 | Phase 1: 🏗️ M18 Customer, M2 Booking + chống trùng lịch, M3 RecurringGroup, M4 API Lễ tân/Admin, 🔑 M14 SQL + seed · Phase 2/3: 🔑 M17, 🏗️ M19, 🏗️ M20 |
-| 5 | CommonLibs / hạ tầng chung | 🟡 | M1 dựng xUnit · M8 vá NU1903 · 🔑 M15 verify runtime |
+| 5 | CommonLibs / hạ tầng chung | 🟡 | M1 dựng xUnit · M8 vá NU1903 · ⬜ N7 migration tự động (N7-1..N7-3) · 🔑 M15 verify runtime |
 | 6 | SystemManagement (WinForms) | 🟡 | M6 màn hình SQL · 🔑 M16 verify net10 · ⬜ N3-1, N3-2 (spec đã duyệt, chưa code), N3-3..N3-9 (phác thảo) |
 | 7 | BloodDonation: Đăng ký hiến máu | ⬜ | 🏗️ M21 khởi tạo domain (chờ BA) |
 
@@ -45,6 +45,12 @@ Mục lục: [1. Tiến độ](#1-tổng-quan-tiến-độ) · [2. Việc còn l
 
 | Mã | Việc | Ghi chú | Trạng thái |
 |---|---|---|---|
+| N8 | Module 1, 2, 5 + service mới `Base/Notification`: nền tảng cho module nghiệp vụ, theo thứ tự **Login** (khoá khi sai nhiều lần, chặn user đã xoá, 1 phiên, đăng nhập một lần cho module host riêng) → **Portal** (metadata module + API "module của tôi") → **Socket** (SignalR, thông báo, channel). Xem `.claude/docs/tasks/N8-nen-tang-login-portal-thong-bao/01-requirement.md` | Yêu cầu chốt 2026-12-13; 13 spec ✅ duyệt 2026-12-13, chưa code. **Sprint A** (Login): N8-1 bảo vệ Gateway + gọi nội bộ → N8-2 khoá đăng nhập → N8-3 một phiên → N8-4 đặt lại mật khẩu → N8-5 renew bằng cookie/CORS. **Sprint B** (Portal): N8-6 thông tin module → N8-7 chặn module tắt → N8-8 "module của tôi". **Sprint C** (Socket): N8-9 service + hub → N8-10 thông báo → N8-11 channel → N8-12 RabbitMQ/ngắt phiên. N8-13 🔑 verify runtime. Nên chạy N7-1 và M1 trước | ⬜ |
+| N11 | Module 5 + service mới `Base/Analyzer`: đo performance API (Elasticsearch + Filebeat, giữ 30 ngày), ghi thống kê theo ngày vào SQL Server (chu kỳ/chạy tay) và API báo cáo cho quản trị hệ thống / Admin Site. Task che dữ liệu nhạy cảm trong log làm trước. Xem `.claude/docs/tasks/N11-analyzer-do-performance/01-requirement.md` | Yêu cầu chốt 2026-12-13; 8 spec ✅ duyệt 2026-12-13, chưa code. N11-1 che log (làm trước N8) · sau N8: N11-2 ghi số liệu → N11-3 Filebeat/Elasticsearch → N11-4 service + tổng quan → N11-5 báo cáo chi tiết và N11-6 ghi SQL → N11-7 báo cáo dài hạn → N11-8 🔑 verify | ⬜ |
+| N12 | Module 5: queue `system.service.started/heartbeat/stopped` không có nơi tiêu thụ, có thể phình dần (từ khảo sát BA N11, chưa verify) | Đề xuất, chưa BA | ⬜ |
+| N9 | Module 1: `ChangePassword` lấy `userId` từ route và không kiểm người gọi; chỉ cho đổi mật khẩu của chính mình | Đề xuất khi làm BA N8, chưa BA | ⬜ |
+| N10 | Module 2: `FunctionId VARCHAR(20)` ngắn hơn `AssignRolePermissions` (21 ký tự); `UQ` của `tbl_User_Role`, `tbl_Role_Function` thiếu `SiteId` | Đề xuất khi làm BA N8, chưa BA | ⬜ |
+| N7 | Module 5 (áp dụng cho module 1, 2, 3, 4): migration database tự động khi service khởi động — mỗi service tự migrate, bảng lịch sử `SchemaMigration` (cột `Service`), file `Migrations/V###__slug.sql` idempotent, khóa `sp_getapplock`, checksum, fail-fast, seed admin/AdministrativeUnit tự chạy. Chia 3 task: N7-1 engine `CommonLibs` + Gateway → N7-2 AdministrativeUnit → N7-3 Booking + Site. Xem `.claude/docs/tasks/N7-migration-database-tu-dong/01-requirement.md` | Yêu cầu đã chốt 2026-12-05; spec N7-1, N7-2, N7-3 ⬜ chờ duyệt; không unit test (verify tay); 🔑 cần SQL Server để verify runtime. Thay thế phần lớn M13/M14 (chạy SQL tay) khi xong | ⬜ |
 | N3 | Module 6: ConfigSQL — công cụ quản trị SQL Server (nhiều kết nối đồng thời không lưu, test kết nối và thực thi trực tiếp trên nhiều đích, xem đối tượng + sinh script, backup/copy sang DB khác, gợi ý index, chẩn đoán treo/kill session/clear cache). Bao gồm M6. Chia 9 task N3-1..N3-9 (spec ở `.claude/docs/tasks/N3-*/02-coding-spec.md`: N3-1 khung+kết nối → N3-2 chạy file `.sql` (M6) → N3-3 đối tượng → N3-4 backup/copy (chỉ schema / chỉ dữ liệu / cả hai) → N3-5 index → N3-6 chẩn đoán + kill/cache → N3-7 restore → N3-8 thư viện script chẩn đoán kể cả log hệ thống → N3-9 so sánh cấu trúc giữa 2 kết nối và migration tự động: thêm cột, sửa kiểu theo nguồn, tự xử lý phụ thuộc; không so sánh dữ liệu), xem `.claude/docs/tasks/N3-configsql-quan-tri-sql-server/01-requirement.md` | Yêu cầu đã chốt 2026-11-15; spec N3-1, N3-2 chi tiết đã duyệt 2026-11-15 (chưa code), N3-3..N3-9 là bản phác thảo cần BA hoàn thiện; cần 🔑 SQL Server 2019+ để verify runtime | ⬜ |
 
 ### 2.3 Cần credential / hạ tầng ngoài 🔑
@@ -67,13 +73,16 @@ Mục lục: [1. Tiến độ](#1-tổng-quan-tiến-độ) · [2. Việc còn l
 | M18 | Booking Phase 1: `Customer` đăng ký/đăng nhập (Email/SĐT + mật khẩu), `CustomerAuthController` với **JWT scheme riêng** (không đi qua `AuthorizationMiddleware`/RBAC), `CustomerPolicy` theo claim `CustomerId` | Đụng tới auth; spec có sẵn ở `docs/superpowers/specs/2026-09-01-booking-phase1-design.md`, cần plan | ⬜ |
 | M19 | Phase 2 Booking: POS bán hàng hoá | Chờ BA | ⬜ |
 | M20 | Phase 3 Booking: thống kê / Power BI | Chờ BA | ⬜ |
-| M21 | BloodDonation: khởi tạo domain "Đăng ký hiến máu" (service mới theo khuôn 5-layer, `DomainGroup` = `BloodDonation/`) | Chưa có spec, chờ BA. Có thể có dữ liệu cá nhân/y tế, cần xem lại cấu hình chặn secret | ⬜ |
+| M21 | BloodDonation: khởi tạo domain "Đăng ký hiến máu" (service mới theo khuôn 5-layer, `DomainGroup` = `BloodDonation/`) | Chưa có spec, chờ BA. Có thể có dữ liệu cá nhân/y tế, cần xem lại cấu hình chặn secret. **Hướng đã trao đổi 2026-12-13** cho web đăng ký không cần đăng nhập: API công khai `/api/public/blooddonation/...` (danh sách trắng trong code, cần N8-1); chỉ xem đợt đang mở và gửi phiếu, không liệt kê người đăng ký; `SiteId` suy từ đợt; giới hạn theo IP ở Gateway + CAPTCHA 🔑; xem/huỷ phiếu bằng OTP 🔑; thu tối thiểu dữ liệu, có ô đồng ý, không log nội dung; hỏi pháp lý về dữ liệu cá nhân | ⬜ |
 
 ## 3. Ưu tiên tiếp theo
 
 _Thứ tự gợi ý, chỉ chứa việc CHƯA xong. Hướng đã chốt: **ổn định nền trước, Booking sau**._
 
 1. M1: Dựng xUnit (làm được trên máy hiện tại, là nền cho mọi task sau)
+   - Đề xuất: N7-1 → N7-2 → N7-3 (migration tự động; code + build được trên máy hiện tại, verify runtime chờ 🔑 SQL Server), chạy trước M13/M14 vì sẽ thay phần lớn hai việc đó
+   - Đề xuất: N8 (Login → Portal → Socket) sau N7-1; mỗi phần một sprint
+   - Đề xuất: N11 che log (làm sớm nhất, không chờ N8) → N8 → phần còn lại của N11
 2. M10, M11, M12, M15: Verify YARP, cách ly 2 Site, auth, runtime .NET 10 (khi có máy SQL Server/Redis)
 3. M8: Vá NU1903
 4. M14: Chạy SQL + seed Booking
@@ -86,7 +95,7 @@ _Thứ tự gợi ý, chỉ chứa việc CHƯA xong. Hướng đã chốt: **�
 
 ## 4. Cách thêm tính năng
 
-Dùng mã `N` kế tiếp (**hiện tại: N7**). Thêm dòng vào mục 2.2, tăng số `N` ở đây, đề xuất vị trí ở mục 3.
+Dùng mã `N` kế tiếp (**hiện tại: N13**). Thêm dòng vào mục 2.2, tăng số `N` ở đây, đề xuất vị trí ở mục 3.
 
 ## 5. Đã xong
 

@@ -1,6 +1,6 @@
 # Roadmap — BaseRepo
 
-> **Cập nhật:** 2026-12-13 (thêm N8, N11, N12) · trước đó 2026-12-05 (thêm N7) · trước đó 2026-11-16 (N4, N6 ✅) · **Phiên bản mới nhất:** v0.0.0 · **Lịch sử:** [changelog.md](changelog.md)
+> **Cập nhật:** 2026-12-13 (N11-1 🟡, thêm N13; thêm N8, N11, N12) · trước đó 2026-12-05 (thêm N7) · trước đó 2026-11-16 (N4, N6 ✅) · **Phiên bản mới nhất:** v0.0.0 · **Lịch sử:** [changelog.md](changelog.md)
 > **Ký hiệu:** ✅ xong · 🟡 làm một phần · ⬜ chưa làm · 🔑 cần credential/hạ tầng ngoài · 🏗️ subsystem lớn
 > **Quy tắc cập nhật file này:** [.claude/rules/roadmap-sync.md](../rules/roadmap-sync.md)
 
@@ -46,7 +46,8 @@ Mục lục: [1. Tiến độ](#1-tổng-quan-tiến-độ) · [2. Việc còn l
 | Mã | Việc | Ghi chú | Trạng thái |
 |---|---|---|---|
 | N8 | Module 1, 2, 5 + service mới `Base/Notification`: nền tảng cho module nghiệp vụ, theo thứ tự **Login** (khoá khi sai nhiều lần, chặn user đã xoá, 1 phiên, đăng nhập một lần cho module host riêng) → **Portal** (metadata module + API "module của tôi") → **Socket** (SignalR, thông báo, channel). Xem `.claude/docs/tasks/N8-nen-tang-login-portal-thong-bao/01-requirement.md` | Yêu cầu chốt 2026-12-13; 13 spec ✅ duyệt 2026-12-13, chưa code. **Sprint A** (Login): N8-1 bảo vệ Gateway + gọi nội bộ → N8-2 khoá đăng nhập → N8-3 một phiên → N8-4 đặt lại mật khẩu → N8-5 renew bằng cookie/CORS. **Sprint B** (Portal): N8-6 thông tin module → N8-7 chặn module tắt → N8-8 "module của tôi". **Sprint C** (Socket): N8-9 service + hub → N8-10 thông báo → N8-11 channel → N8-12 RabbitMQ/ngắt phiên. N8-13 🔑 verify runtime. Nên chạy N7-1 và M1 trước | ⬜ |
-| N11 | Module 5 + service mới `Base/Analyzer`: đo performance API (Elasticsearch + Filebeat, giữ 30 ngày), ghi thống kê theo ngày vào SQL Server (chu kỳ/chạy tay) và API báo cáo cho quản trị hệ thống / Admin Site. Task che dữ liệu nhạy cảm trong log làm trước. Xem `.claude/docs/tasks/N11-analyzer-do-performance/01-requirement.md` | Yêu cầu chốt 2026-12-13; 8 spec ✅ duyệt 2026-12-13, chưa code. N11-1 che log (làm trước N8) · sau N8: N11-2 ghi số liệu → N11-3 Filebeat/Elasticsearch → N11-4 service + tổng quan → N11-5 báo cáo chi tiết và N11-6 ghi SQL → N11-7 báo cáo dài hạn → N11-8 🔑 verify | ⬜ |
+| N11 | Module 5 + service mới `Base/Analyzer`: đo performance API (Elasticsearch + Filebeat, giữ 30 ngày), ghi thống kê theo ngày vào SQL Server (chu kỳ/chạy tay) và API báo cáo cho quản trị hệ thống / Admin Site. Task che dữ liệu nhạy cảm trong log làm trước. Xem `.claude/docs/tasks/N11-analyzer-do-performance/01-requirement.md` | Yêu cầu chốt 2026-12-13; 8 spec ✅ duyệt 2026-12-13. 🟡 N11-1 che log (làm trước N8): đã code + review APPROVE, **chưa test** ([bàn giao](tasks/N11-1-che-du-lieu-nhay-cam-trong-log/06-handover.md)) · sau N8: N11-2 ghi số liệu → N11-3 Filebeat/Elasticsearch → N11-4 service + tổng quan → N11-5 báo cáo chi tiết và N11-6 ghi SQL → N11-7 báo cáo dài hạn → N11-8 🔑 verify | 🟡 |
+| N13 | Module 1, 5: log của YARP ở Gateway có thể ghi URL đích kèm query string chưa che (phát hiện khi review N11-1, chưa kiểm chứng bằng log thật); nên xử lý trước khi N8 truyền `access_token` trên query | Đề xuất, chưa BA | ⬜ |
 | N12 | Module 5: queue `system.service.started/heartbeat/stopped` không có nơi tiêu thụ, có thể phình dần (từ khảo sát BA N11, chưa verify) | Đề xuất, chưa BA | ⬜ |
 | N9 | Module 1: `ChangePassword` lấy `userId` từ route và không kiểm người gọi; chỉ cho đổi mật khẩu của chính mình | Đề xuất khi làm BA N8, chưa BA | ⬜ |
 | N10 | Module 2: `FunctionId VARCHAR(20)` ngắn hơn `AssignRolePermissions` (21 ký tự); `UQ` của `tbl_User_Role`, `tbl_Role_Function` thiếu `SiteId` | Đề xuất khi làm BA N8, chưa BA | ⬜ |
@@ -82,7 +83,7 @@ _Thứ tự gợi ý, chỉ chứa việc CHƯA xong. Hướng đã chốt: **�
 1. M1: Dựng xUnit (làm được trên máy hiện tại, là nền cho mọi task sau)
    - Đề xuất: N7-1 → N7-2 → N7-3 (migration tự động; code + build được trên máy hiện tại, verify runtime chờ 🔑 SQL Server), chạy trước M13/M14 vì sẽ thay phần lớn hai việc đó
    - Đề xuất: N8 (Login → Portal → Socket) sau N7-1; mỗi phần một sprint
-   - Đề xuất: N11 che log (làm sớm nhất, không chờ N8) → N8 → phần còn lại của N11
+   - Đề xuất: kiểm tra tay N11-1 (che log) → N13 → N8 → phần còn lại của N11
 2. M10, M11, M12, M15: Verify YARP, cách ly 2 Site, auth, runtime .NET 10 (khi có máy SQL Server/Redis)
 3. M8: Vá NU1903
 4. M14: Chạy SQL + seed Booking
@@ -95,7 +96,7 @@ _Thứ tự gợi ý, chỉ chứa việc CHƯA xong. Hướng đã chốt: **�
 
 ## 4. Cách thêm tính năng
 
-Dùng mã `N` kế tiếp (**hiện tại: N13**). Thêm dòng vào mục 2.2, tăng số `N` ở đây, đề xuất vị trí ở mục 3.
+Dùng mã `N` kế tiếp (**hiện tại: N14**). Thêm dòng vào mục 2.2, tăng số `N` ở đây, đề xuất vị trí ở mục 3.
 
 ## 5. Đã xong
 

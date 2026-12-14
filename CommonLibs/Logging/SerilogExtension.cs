@@ -109,16 +109,25 @@ namespace CommonLibs.Logging
                             h => SensitiveHeaderMasker.Mask(h.Key, h.Value.ToString())
                         );
 
-                        if (options.LogRequestBody && context.Request.ContentLength > 0 && context.Request.Body.CanRead && IsLoggableContentType(context.Request.ContentType))
+                        var bodyLoggingDisabled = SensitiveDataMasker.IsBodyLoggingDisabled(context.Request.Path.Value);
+                        if (!bodyLoggingDisabled && options.LogRequestBody && context.Request.ContentLength > 0 && context.Request.Body.CanRead)
                         {
-                            context.Request.EnableBuffering();
-                            context.Request.Body.Position = 0;
-                            using (var reader = new StreamReader(context.Request.Body, Encoding.UTF8, leaveOpen: true))
+                            if (IsLoggableContentType(context.Request.ContentType))
                             {
-                                requestBody = await reader.ReadToEndAsync();
+                                context.Request.EnableBuffering();
+                                context.Request.Body.Position = 0;
+                                using (var reader = new StreamReader(context.Request.Body, Encoding.UTF8, leaveOpen: true))
+                                {
+                                    requestBody = await reader.ReadToEndAsync();
+                                }
+                                context.Request.Body.Position = 0; // Reset lại đầu Stream cho các service phía sau đọc tiếp
+                                requestBody = SensitiveDataMasker.MaskBody(requestBody, context.Request.ContentType);
+                                requestBody = TrimBody(requestBody, options.MaxBodyLength);
                             }
-                            context.Request.Body.Position = 0; // Reset lại đầu Stream cho các service phía sau đọc tiếp
-                            requestBody = TrimBody(requestBody, options.MaxBodyLength);
+                            else
+                            {
+                                requestBody = SensitiveDataMasker.BodyNotLogged;
+                            }
                         }
                         #endregion
 
@@ -140,19 +149,21 @@ namespace CommonLibs.Logging
 
                             #region Xử lý và đọc nội dung Response Body (Được bọc bẫy lỗi riêng biệt)
                             string responseBody = string.Empty;
-                            if (options.LogResponseBody && IsLoggableContentType(context.Response.ContentType))
+                            if (!bodyLoggingDisabled && options.LogResponseBody && IsLoggableContentType(context.Response.ContentType))
                             {
                                 try
                                 {
                                     if (context.Response.Body.CanSeek)
                                     {
                                         context.Response.Body.Seek(0, SeekOrigin.Begin);
+                                        string rawResponseBody;
                                         using (var responseReader = new StreamReader(context.Response.Body, Encoding.UTF8, leaveOpen: true))
                                         {
-                                            responseBody = await responseReader.ReadToEndAsync();
+                                            rawResponseBody = await responseReader.ReadToEndAsync();
                                         }
                                         context.Response.Body.Seek(0, SeekOrigin.Begin); // Trả lại vị trí đầu để copy về luồng gốc
-                                        responseBody = TrimBody(responseBody, options.MaxBodyLength);
+                                        var maskedResponseBody = SensitiveDataMasker.MaskBody(rawResponseBody, context.Response.ContentType);
+                                        responseBody = TrimBody(maskedResponseBody, options.MaxBodyLength);
                                     }
                                 }
                                 catch (Exception ex)
@@ -166,7 +177,7 @@ namespace CommonLibs.Logging
                             #region Thực hiện tạo Structured Logging chi tiết (Headers luôn xuất hiện ở đây)
                             var logger = Log.ForContext("RequestMethod", context.Request.Method)
                                            .ForContext("RequestPath", context.Request.Path.ToString())
-                                           .ForContext("QueryString", context.Request.QueryString.ToString())
+                                           .ForContext("QueryString", SensitiveDataMasker.MaskQueryString(context.Request.QueryString.ToString()))
                                            .ForContext("StatusCode", context.Response.StatusCode)
                                            .ForContext("RequestHeaders", requestHeaders, true)
                                            .ForContext("ResponseHeaders", responseHeaders, true);

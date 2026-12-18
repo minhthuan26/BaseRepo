@@ -44,29 +44,45 @@ public sealed class GlobalExceptionMiddleware
 
         string requestBody = string.Empty;
 
-        try
+        if (!SensitiveDataMasker.IsBodyLoggingDisabled(context.Request.Path))
         {
-            if (context.Items.TryGetValue("RequestBody", out var body))
+            try
             {
-                requestBody = body?.ToString() ?? string.Empty;
+                if (context.Items.TryGetValue("RequestBody", out var body))
+                {
+                    requestBody = body?.ToString() ?? string.Empty;
+                }
+                else if (context.Request.Body.CanSeek)
+                {
+                    if (SensitiveDataMasker.IsJsonOrFormContentType(context.Request.ContentType))
+                    {
+                        context.Request.Body.Position = 0;
+
+                        using var reader = new StreamReader(
+                            context.Request.Body,
+                            Encoding.UTF8,
+                            leaveOpen: true);
+
+                        requestBody = await reader.ReadToEndAsync();
+
+                        context.Request.Body.Position = 0;
+                    }
+                    else if (context.Request.ContentLength > 0 || context.Request.Body.Length > 0)
+                    {
+                        requestBody = SensitiveDataMasker.BodyNotLogged;
+                    }
+                }
+
+                if (!string.IsNullOrWhiteSpace(requestBody) && requestBody != SensitiveDataMasker.BodyNotLogged)
+                {
+                    requestBody = SensitiveDataMasker.MaskBody(requestBody, context.Request.ContentType);
+                    requestBody = SensitiveDataMasker.TrimBody(requestBody);
+                }
             }
-            else if (context.Request.Body.CanSeek)
+            catch
             {
-                context.Request.Body.Position = 0;
-
-                using var reader = new StreamReader(
-                    context.Request.Body,
-                    Encoding.UTF8,
-                    leaveOpen: true);
-
-                requestBody = await reader.ReadToEndAsync();
-
-                context.Request.Body.Position = 0;
+                requestBody = "[Unable to read request body]";
             }
-        }
-        catch
-        {
-            requestBody = "[Unable to read request body]";
         }
 
         var requestHeaders = context.Request.Headers.ToDictionary(
@@ -87,7 +103,7 @@ public sealed class GlobalExceptionMiddleware
            .ForContext("TraceId", traceId)
            .ForContext("RequestMethod", context.Request.Method)
            .ForContext("RequestPath", context.Request.Path.ToString())
-           .ForContext("QueryString", context.Request.QueryString.ToString())
+           .ForContext("QueryString", SensitiveDataMasker.MaskQueryString(context.Request.QueryString.ToString()))
            .ForContext("RequestHeaders", requestHeaders, true)
            .ForContext("RequestBody", requestBody, destructureObjects: true)
            .ForContext("StatusCode", context.Response.StatusCode);

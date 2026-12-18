@@ -7,11 +7,6 @@ namespace CommonLibs.Logging
 {
     internal static class SqlLoggingHelper
     {
-        private static readonly string[] SensitiveNames =
-        {
-            "password", "token", "secret", "authorization", "connectionstring", "apikey"
-        };
-
         public static IReadOnlyDictionary<string, object?> GetSafeParameters(object? parameters)
         {
             var result = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
@@ -71,8 +66,8 @@ namespace CommonLibs.Logging
 
         private static object? SanitizeValue(string name, object? value)
         {
-            if (SensitiveNames.Any(sensitive => name.Contains(sensitive, StringComparison.OrdinalIgnoreCase)))
-                return "***";
+            if (SensitiveDataMasker.IsSensitiveKey(name))
+                return SensitiveDataMasker.MaskedValue;
 
             if (value == null || value == DBNull.Value)
                 return null;
@@ -101,7 +96,8 @@ namespace CommonLibs.Logging
             if (parameters.Count == 0)
                 return "(none)";
 
-            return string.Join(" ", parameters.Select(kv => $"DECLARE @{kv.Key} {ToSqlDeclaration(kv.Value)};"));
+            // Mỗi DECLARE một dòng (kể cả dòng cuối) để copy vào SSMS dễ đọc, câu SQL bắt đầu ở dòng mới.
+            return string.Concat(parameters.Select(kv => $"DECLARE @{kv.Key} {ToSqlDeclaration(kv.Value)};{Environment.NewLine}"));
         }
 
         private static string ToSqlDeclaration(object? value)

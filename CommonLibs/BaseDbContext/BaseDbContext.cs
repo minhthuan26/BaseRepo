@@ -222,8 +222,10 @@ namespace CommonLibs.BaseDbContext
         {
             var safeParameters = SqlLoggingHelper.GetSafeParameters(parameters);
             var declareParameters = SqlLoggingHelper.BuildDeclareStatements(safeParameters);
+            var databaseName = Connection.Database;
             _logger.LogInformation(
-                "SQL {Operation} executing | {SqlParameters} {SqlCommand}",
+                "On {Database} - SQL {Operation} executing | {SqlParameters} {SqlCommand}",
+                databaseName,
                 operation,
                 declareParameters,
                 sql);
@@ -234,7 +236,8 @@ namespace CommonLibs.BaseDbContext
                 var result = await execute();
                 stopwatch.Stop();
                 _logger.LogInformation(
-                    "SQL {Operation} completed in {ElapsedMilliseconds}ms",
+                    "On {Database} - SQL {Operation} completed in {ElapsedMilliseconds}ms",
+                    databaseName,
                     operation,
                     stopwatch.ElapsedMilliseconds);
                 return result;
@@ -244,11 +247,10 @@ namespace CommonLibs.BaseDbContext
                 stopwatch.Stop();
                 _logger.LogError(
                     exception,
-                    "SQL {Operation} failed after {ElapsedMilliseconds}ms | {SqlParameters} {SqlCommand}",
+                    "On {Database} - SQL {Operation} failed after {ElapsedMilliseconds}ms",
+                    databaseName,
                     operation,
-                    stopwatch.ElapsedMilliseconds,
-                    declareParameters,
-                    sql);
+                    stopwatch.ElapsedMilliseconds);
                 throw;
             }
         }

@@ -86,6 +86,7 @@ namespace CommonLibs.Logging
 
                 string requestBody = string.Empty;
                 Dictionary<string, string> requestHeaders = new();
+                var disableBodyLogging = SensitiveDataMasker.IsBodyLoggingDisabled(context.Request.Path);
 
                 var originalResponseBody = context.Response.Body;
                 await using var responseBodyStream = new MemoryStream();
@@ -99,16 +100,42 @@ namespace CommonLibs.Logging
                         h => SensitiveHeaderMasker.Mask(h.Key, h.Value.ToString())
                     );
 
-                    if (options.LogRequestBody && context.Request.ContentLength > 0 && context.Request.Body.CanRead && IsLoggableContentType(context.Request.ContentType))
+                    if (!disableBodyLogging && options.LogRequestBody && context.Request.ContentLength > 0)
                     {
-                        context.Request.EnableBuffering();
-                        context.Request.Body.Position = 0;
-                        using (var reader = new StreamReader(context.Request.Body, Encoding.UTF8, leaveOpen: true))
+                        try
                         {
-                            requestBody = await reader.ReadToEndAsync();
+                            if (SensitiveDataMasker.IsJsonOrFormContentType(context.Request.ContentType) && context.Request.Body.CanRead)
+                            {
+                                context.Request.EnableBuffering();
+                                context.Request.Body.Position = 0;
+                                try
+                                {
+                                    using (var reader = new StreamReader(context.Request.Body, Encoding.UTF8, leaveOpen: true))
+                                    {
+                                        requestBody = await reader.ReadToEndAsync();
+                                    }
+                                }
+                                finally
+                                {
+                                    if (context.Request.Body.CanSeek)
+                                    {
+                                        context.Request.Body.Position = 0;
+                                    }
+                                }
+                                requestBody = SensitiveDataMasker.MaskBody(requestBody, context.Request.ContentType);
+                                requestBody = SensitiveDataMasker.TrimBody(requestBody, options.MaxBodyLength);
+                            }
+                            else
+                            {
+                                requestBody = SensitiveDataMasker.BodyNotLogged;
+                            }
                         }
-                        context.Request.Body.Position = 0;
-                        requestBody = TrimBody(requestBody, options.MaxBodyLength);
+                        catch (Exception ex)
+                        {
+                            // Lỗi khi đọc/che request body không được làm hỏng request chính
+                            requestBody = SensitiveDataMasker.BodyNotLogged;
+                            _logger.Warn($"[Log4net Extension Error] Không thể đọc Request Body: {ex.Message}");
+                        }
                     }
                     #endregion
 
@@ -129,19 +156,27 @@ namespace CommonLibs.Logging
 
                         #region Xử lý và đọc nội dung Response Body
                         string responseBody = string.Empty;
-                        if (options.LogResponseBody && IsLoggableContentType(context.Response.ContentType))
+                        if (!disableBodyLogging && options.LogResponseBody)
                         {
                             try
                             {
-                                if (context.Response.Body.CanSeek)
+                                if (context.Response.Body.CanSeek && context.Response.Body.Length > 0)
                                 {
-                                    context.Response.Body.Seek(0, SeekOrigin.Begin);
-                                    using (var responseReader = new StreamReader(context.Response.Body, Encoding.UTF8, leaveOpen: true))
+                                    if (SensitiveDataMasker.IsJsonOrFormContentType(context.Response.ContentType))
                                     {
-                                        responseBody = await responseReader.ReadToEndAsync();
+                                        context.Response.Body.Seek(0, SeekOrigin.Begin);
+                                        using (var responseReader = new StreamReader(context.Response.Body, Encoding.UTF8, leaveOpen: true))
+                                        {
+                                            responseBody = await responseReader.ReadToEndAsync();
+                                        }
+                                        context.Response.Body.Seek(0, SeekOrigin.Begin);
+                                        responseBody = SensitiveDataMasker.MaskBody(responseBody, context.Response.ContentType);
+                                        responseBody = SensitiveDataMasker.TrimBody(responseBody, options.MaxBodyLength);
                                     }
-                                    context.Response.Body.Seek(0, SeekOrigin.Begin);
-                                    responseBody = TrimBody(responseBody, options.MaxBodyLength);
+                                    else
+                                    {
+                                        responseBody = SensitiveDataMasker.BodyNotLogged;
+                                    }
                                 }
                             }
                             catch (Exception ex)
@@ -170,7 +205,7 @@ namespace CommonLibs.Logging
                                 ResponseHeaders = responseHeaders,
                                 RequestHeaders = requestHeaders,
                                 StatusCode = context.Response.StatusCode,
-                                QueryString = context.Request.QueryString.ToString(),
+                                QueryString = SensitiveDataMasker.MaskQueryString(context.Request.QueryString.ToString()),
                                 RequestPath = context.Request.Path.ToString(),
                                 RequestMethod = context.Request.Method,
                                 SpanId = Activity.Current?.SpanId.ToString(),
@@ -225,33 +260,6 @@ namespace CommonLibs.Logging
 
             var lifetime = app.Services.GetRequiredService<IHostApplicationLifetime>();
             lifetime.ApplicationStopped.Register(() => LogManager.Shutdown());
-        }
-
-        private static string TrimBody(string? body, int maxLength = 5000)
-        {
-            if (string.IsNullOrWhiteSpace(body)) return string.Empty;
-            return body.Length <= maxLength ? body : body[..maxLength] + "...(trimmed)";
-        }
-
-        private static bool IsLoggableContentType(string? contentType, bool allowHtml = false)
-        {
-            if (string.IsNullOrWhiteSpace(contentType)) return false;
-
-            if (contentType.Contains("application/json", StringComparison.OrdinalIgnoreCase) ||
-                contentType.Contains("application/problem+json", StringComparison.OrdinalIgnoreCase) ||
-                contentType.Contains("application/xml", StringComparison.OrdinalIgnoreCase) ||
-                contentType.Contains("application/x-www-form-urlencoded", StringComparison.OrdinalIgnoreCase) ||
-                contentType.Contains("text/plain", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-
-            if (allowHtml && contentType.Contains("text/html", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-
-            return false;
         }
     }
 }

@@ -1,17 +1,19 @@
+using Microsoft.AspNetCore.Http;
+using System.Net;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace CommonLibs.Logging
 {
-    // Dùng chung cho mọi nơi log HTTP body/query (SerilogExtension, Log4netExtension, GlobalExceptionMiddleware)
-    // và SQL parameters (SqlLoggingHelper) để đảm bảo dữ liệu nhạy cảm luôn được mask nhất quán trước khi ghi log.
+    // Dùng chung cho mọi nơi log HTTP body/query và tham số SQL (SerilogExtension, Log4netExtension,
+    // GlobalExceptionMiddleware, SqlLoggingHelper) để đảm bảo dữ liệu nhạy cảm luôn được che nhất quán.
     public static class SensitiveDataMasker
     {
         public const string MaskedValue = "***";
         public const string BodyNotLogged = "[body not logged]";
 
-        internal static readonly string[] SensitiveNames =
+        private static readonly string[] SensitiveKeywords =
         {
             "password",
             "token",
@@ -31,20 +33,25 @@ namespace CommonLibs.Logging
             "/import-users"
         };
 
-        private static readonly JsonSerializerOptions SerializerOptions = new()
+        private static readonly JsonSerializerOptions JsonOptions = new()
         {
             Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
         };
 
-        public static bool IsSensitiveName(string? name)
+        public static bool IsSensitiveKey(string? key)
         {
-            if (string.IsNullOrWhiteSpace(name))
+            if (string.IsNullOrWhiteSpace(key))
             {
                 return false;
             }
 
-            return SensitiveNames.Any(sensitive =>
-                name.Contains(sensitive, StringComparison.OrdinalIgnoreCase));
+            return SensitiveKeywords.Any(keyword =>
+                key.Contains(keyword, StringComparison.OrdinalIgnoreCase));
+        }
+
+        public static bool IsBodyLoggingDisabled(PathString path)
+        {
+            return IsBodyLoggingDisabled(path.Value);
         }
 
         public static bool IsBodyLoggingDisabled(string? path)
@@ -54,9 +61,27 @@ namespace CommonLibs.Logging
                 return false;
             }
 
-            var normalizedPath = path.TrimEnd('/');
+            var normalized = path.TrimEnd('/');
             return DisabledBodyPaths.Any(disabledPath =>
-                normalizedPath.EndsWith(disabledPath, StringComparison.OrdinalIgnoreCase));
+                normalized.EndsWith(disabledPath, StringComparison.OrdinalIgnoreCase));
+        }
+
+        public static string MaskQueryString(string? query)
+        {
+            if (string.IsNullOrWhiteSpace(query))
+            {
+                return string.Empty;
+            }
+
+            var hasLeadingQuestionMark = query.StartsWith('?');
+            var raw = hasLeadingQuestionMark ? query[1..] : query;
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return string.Empty;
+            }
+
+            var masked = MaskFormEncoded(raw);
+            return hasLeadingQuestionMark ? "?" + masked : masked;
         }
 
         public static string MaskBody(string? body, string? contentType)
@@ -71,106 +96,120 @@ namespace CommonLibs.Logging
                 return BodyNotLogged;
             }
 
-            if (contentType.Contains("application/json", StringComparison.OrdinalIgnoreCase) ||
-                contentType.Contains("application/problem+json", StringComparison.OrdinalIgnoreCase))
+            if (IsJsonContentType(contentType))
             {
-                return MaskJson(body);
+                return MaskJsonBody(body);
             }
 
             if (contentType.Contains("application/x-www-form-urlencoded", StringComparison.OrdinalIgnoreCase))
             {
-                return MaskKeyValuePairs(body);
+                return MaskFormEncoded(body);
             }
 
             return BodyNotLogged;
         }
 
-        public static string MaskQueryString(string? query)
+        public static string TrimBody(string? body, int maxLength = 5000)
         {
-            if (string.IsNullOrWhiteSpace(query))
+            if (string.IsNullOrWhiteSpace(body) || maxLength <= 0)
             {
                 return string.Empty;
             }
 
-            var trimmed = query.StartsWith('?') ? query[1..] : query;
-            if (string.IsNullOrEmpty(trimmed))
-            {
-                return string.Empty;
-            }
-
-            return MaskKeyValuePairs(trimmed);
+            return body.Length <= maxLength
+                ? body
+                : body[..maxLength] + "...(trimmed)";
         }
 
-        private static string MaskJson(string json)
+        public static bool IsJsonOrFormContentType(string? contentType)
+        {
+            if (string.IsNullOrWhiteSpace(contentType))
+            {
+                return false;
+            }
+
+            return IsJsonContentType(contentType)
+                || contentType.Contains("application/x-www-form-urlencoded", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsJsonContentType(string contentType)
+        {
+            return contentType.Contains("application/json", StringComparison.OrdinalIgnoreCase)
+                || contentType.Contains("application/problem+json", StringComparison.OrdinalIgnoreCase)
+                || contentType.Contains("+json", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string MaskJsonBody(string body)
         {
             try
             {
-                var node = JsonNode.Parse(json);
-                if (node == null)
+                var node = JsonNode.Parse(body);
+                if (node is null)
                 {
-                    return "null";
+                    return body.Trim().Equals("null", StringComparison.OrdinalIgnoreCase)
+                        ? "null"
+                        : BodyNotLogged;
                 }
 
                 MaskJsonNode(node);
-                return node.ToJsonString(SerializerOptions);
+                return node.ToJsonString(JsonOptions);
             }
+            // Fail-closed: System.Text.Json có thể ném loại ngoại lệ khác (vd: ArgumentException với surrogate lẻ)
             catch (Exception)
             {
                 return BodyNotLogged;
             }
         }
 
-        private static void MaskJsonNode(JsonNode? node)
+        private static void MaskJsonNode(JsonNode node)
         {
-            if (node is JsonObject jsonObject)
+            if (node is JsonObject obj)
             {
-                foreach (var key in jsonObject.Select(kv => kv.Key).ToList())
+                foreach (var property in obj.ToList())
                 {
-                    if (IsSensitiveName(key))
+                    if (IsSensitiveKey(property.Key))
                     {
-                        jsonObject[key] = MaskedValue;
+                        obj[property.Key] = MaskedValue;
                     }
-                    else
+                    else if (property.Value is not null)
                     {
-                        MaskJsonNode(jsonObject[key]);
+                        MaskJsonNode(property.Value);
                     }
                 }
             }
-            else if (node is JsonArray jsonArray)
+            else if (node is JsonArray array)
             {
-                foreach (var item in jsonArray)
+                foreach (var item in array)
                 {
-                    MaskJsonNode(item);
+                    if (item is not null)
+                    {
+                        MaskJsonNode(item);
+                    }
                 }
             }
         }
 
-        private static string MaskKeyValuePairs(string input)
+        private static string MaskFormEncoded(string raw)
         {
-            var parts = input.Split('&');
-            for (var i = 0; i < parts.Length; i++)
+            var segments = raw.Split('&');
+            for (var i = 0; i < segments.Length; i++)
             {
-                var part = parts[i];
-                if (string.IsNullOrEmpty(part))
+                var segment = segments[i];
+                var eqIndex = segment.IndexOf('=');
+                if (eqIndex < 0)
                 {
                     continue;
                 }
 
-                var separatorIndex = part.IndexOf('=');
-                if (separatorIndex < 0)
+                var rawKey = segment[..eqIndex];
+                var decodedKey = WebUtility.UrlDecode(rawKey);
+                if (IsSensitiveKey(decodedKey))
                 {
-                    continue;
-                }
-
-                var rawKey = part[..separatorIndex];
-                var decodedKey = Uri.UnescapeDataString(rawKey.Replace('+', ' '));
-                if (IsSensitiveName(decodedKey))
-                {
-                    parts[i] = $"{rawKey}={MaskedValue}";
+                    segments[i] = $"{rawKey}={MaskedValue}";
                 }
             }
 
-            return string.Join('&', parts);
+            return string.Join('&', segments);
         }
     }
 }

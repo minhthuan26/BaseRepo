@@ -42,10 +42,9 @@ public sealed class GlobalExceptionMiddleware
             ?? context.Request.Headers["X-Correlation-ID"].FirstOrDefault()
             ?? string.Empty;
 
-        var bodyLoggingDisabled = SensitiveDataMasker.IsBodyLoggingDisabled(context.Request.Path.Value);
         string requestBody = string.Empty;
 
-        if (!bodyLoggingDisabled)
+        if (!SensitiveDataMasker.IsBodyLoggingDisabled(context.Request.Path))
         {
             try
             {
@@ -55,25 +54,29 @@ public sealed class GlobalExceptionMiddleware
                 }
                 else if (context.Request.Body.CanSeek)
                 {
-                    context.Request.Body.Position = 0;
+                    if (SensitiveDataMasker.IsJsonOrFormContentType(context.Request.ContentType))
+                    {
+                        context.Request.Body.Position = 0;
 
-                    using var reader = new StreamReader(
-                        context.Request.Body,
-                        Encoding.UTF8,
-                        leaveOpen: true);
+                        using var reader = new StreamReader(
+                            context.Request.Body,
+                            Encoding.UTF8,
+                            leaveOpen: true);
 
-                    requestBody = await reader.ReadToEndAsync();
+                        requestBody = await reader.ReadToEndAsync();
 
-                    context.Request.Body.Position = 0;
+                        context.Request.Body.Position = 0;
+                    }
+                    else if (context.Request.ContentLength > 0 || context.Request.Body.Length > 0)
+                    {
+                        requestBody = SensitiveDataMasker.BodyNotLogged;
+                    }
                 }
 
-                if (!string.IsNullOrWhiteSpace(requestBody))
+                if (!string.IsNullOrWhiteSpace(requestBody) && requestBody != SensitiveDataMasker.BodyNotLogged)
                 {
                     requestBody = SensitiveDataMasker.MaskBody(requestBody, context.Request.ContentType);
-                    if (requestBody.Length > 5000)
-                    {
-                        requestBody = requestBody[..5000] + "...(trimmed)";
-                    }
+                    requestBody = SensitiveDataMasker.TrimBody(requestBody);
                 }
             }
             catch

@@ -93,6 +93,7 @@ namespace CommonLibs.Logging
                 {
                     string requestBody = string.Empty;
                     Dictionary<string, string> requestHeaders = new();
+                    var disableBodyLogging = SensitiveDataMasker.IsBodyLoggingDisabled(context.Request.Path);
 
                     // Sao lưu lại luồng Response gốc của hệ thống
                     var originalResponseBody = context.Response.Body;
@@ -109,24 +110,41 @@ namespace CommonLibs.Logging
                             h => SensitiveHeaderMasker.Mask(h.Key, h.Value.ToString())
                         );
 
-                        var bodyLoggingDisabled = SensitiveDataMasker.IsBodyLoggingDisabled(context.Request.Path.Value);
-                        if (!bodyLoggingDisabled && options.LogRequestBody && context.Request.ContentLength > 0 && context.Request.Body.CanRead)
+                        if (!disableBodyLogging && options.LogRequestBody && context.Request.ContentLength > 0)
                         {
-                            if (IsLoggableContentType(context.Request.ContentType))
+                            try
                             {
-                                context.Request.EnableBuffering();
-                                context.Request.Body.Position = 0;
-                                using (var reader = new StreamReader(context.Request.Body, Encoding.UTF8, leaveOpen: true))
+                                if (SensitiveDataMasker.IsJsonOrFormContentType(context.Request.ContentType) && context.Request.Body.CanRead)
                                 {
-                                    requestBody = await reader.ReadToEndAsync();
+                                    context.Request.EnableBuffering();
+                                    context.Request.Body.Position = 0;
+                                    try
+                                    {
+                                        using (var reader = new StreamReader(context.Request.Body, Encoding.UTF8, leaveOpen: true))
+                                        {
+                                            requestBody = await reader.ReadToEndAsync();
+                                        }
+                                    }
+                                    finally
+                                    {
+                                        if (context.Request.Body.CanSeek)
+                                        {
+                                            context.Request.Body.Position = 0; // Reset lại đầu Stream cho các service phía sau đọc tiếp
+                                        }
+                                    }
+                                    requestBody = SensitiveDataMasker.MaskBody(requestBody, context.Request.ContentType);
+                                    requestBody = SensitiveDataMasker.TrimBody(requestBody, options.MaxBodyLength);
                                 }
-                                context.Request.Body.Position = 0; // Reset lại đầu Stream cho các service phía sau đọc tiếp
-                                requestBody = SensitiveDataMasker.MaskBody(requestBody, context.Request.ContentType);
-                                requestBody = TrimBody(requestBody, options.MaxBodyLength);
+                                else
+                                {
+                                    requestBody = SensitiveDataMasker.BodyNotLogged;
+                                }
                             }
-                            else
+                            catch (Exception ex)
                             {
+                                // Lỗi khi đọc/che request body không được làm hỏng request chính
                                 requestBody = SensitiveDataMasker.BodyNotLogged;
+                                SelfLog.WriteLine($"[Serilog Extension Error] Không thể đọc Request Body: {ex.Message}");
                             }
                         }
                         #endregion
@@ -149,21 +167,27 @@ namespace CommonLibs.Logging
 
                             #region Xử lý và đọc nội dung Response Body (Được bọc bẫy lỗi riêng biệt)
                             string responseBody = string.Empty;
-                            if (!bodyLoggingDisabled && options.LogResponseBody && IsLoggableContentType(context.Response.ContentType))
+                            if (!disableBodyLogging && options.LogResponseBody)
                             {
                                 try
                                 {
-                                    if (context.Response.Body.CanSeek)
+                                    if (context.Response.Body.CanSeek && context.Response.Body.Length > 0)
                                     {
-                                        context.Response.Body.Seek(0, SeekOrigin.Begin);
-                                        string rawResponseBody;
-                                        using (var responseReader = new StreamReader(context.Response.Body, Encoding.UTF8, leaveOpen: true))
+                                        if (SensitiveDataMasker.IsJsonOrFormContentType(context.Response.ContentType))
                                         {
-                                            rawResponseBody = await responseReader.ReadToEndAsync();
+                                            context.Response.Body.Seek(0, SeekOrigin.Begin);
+                                            using (var responseReader = new StreamReader(context.Response.Body, Encoding.UTF8, leaveOpen: true))
+                                            {
+                                                responseBody = await responseReader.ReadToEndAsync();
+                                            }
+                                            context.Response.Body.Seek(0, SeekOrigin.Begin); // Trả lại vị trí đầu để copy về luồng gốc
+                                            responseBody = SensitiveDataMasker.MaskBody(responseBody, context.Response.ContentType);
+                                            responseBody = SensitiveDataMasker.TrimBody(responseBody, options.MaxBodyLength);
                                         }
-                                        context.Response.Body.Seek(0, SeekOrigin.Begin); // Trả lại vị trí đầu để copy về luồng gốc
-                                        var maskedResponseBody = SensitiveDataMasker.MaskBody(rawResponseBody, context.Response.ContentType);
-                                        responseBody = TrimBody(maskedResponseBody, options.MaxBodyLength);
+                                        else
+                                        {
+                                            responseBody = SensitiveDataMasker.BodyNotLogged;
+                                        }
                                     }
                                 }
                                 catch (Exception ex)
@@ -235,51 +259,6 @@ namespace CommonLibs.Logging
             // 3. Đăng ký giải phóng bộ nhớ đệm an toàn khi ứng dụng nhận tín hiệu Shutdown tắt máy
             var lifetime = app.Services.GetRequiredService<IHostApplicationLifetime>();
             lifetime.ApplicationStopped.Register(Log.CloseAndFlush);
-        }
-
-        private static string TrimBody(string? body, int maxLength = 5000)
-        {
-            if (string.IsNullOrWhiteSpace(body))
-            {
-                return string.Empty;
-            }
-
-            return body.Length <= maxLength
-                ? body
-                : body[..maxLength] + "...(trimmed)";
-        }
-
-        private static bool IsLoggableContentType(string? contentType, bool allowHtml = false)
-        {
-            if (string.IsNullOrWhiteSpace(contentType))
-            {
-                return false;
-            }
-            if (contentType.Contains("application/json", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-            if (contentType.Contains("application/problem+json", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-            if (contentType.Contains("application/xml", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-            if (contentType.Contains("application/x-www-form-urlencoded", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-            if (contentType.Contains("text/plain", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-            if (allowHtml && contentType.Contains("text/html", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-            return false;
         }
     }
 }

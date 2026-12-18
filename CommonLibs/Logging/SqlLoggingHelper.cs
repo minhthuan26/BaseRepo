@@ -66,7 +66,7 @@ namespace CommonLibs.Logging
 
         private static object? SanitizeValue(string name, object? value)
         {
-            if (SensitiveDataMasker.IsSensitiveName(name))
+            if (SensitiveDataMasker.IsSensitiveKey(name))
                 return "***";
 
             if (value == null || value == DBNull.Value)

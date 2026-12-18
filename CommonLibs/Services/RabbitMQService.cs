@@ -20,7 +20,6 @@ namespace CommonLibs.Services
     {
         private readonly IConnection _connection;
 
-        // Constructor nhận ConnectionString
         public RabbitMQService(string connectionString)
         {
             var factory = new ConnectionFactory
@@ -112,7 +111,6 @@ namespace CommonLibs.Services
                 }
                 catch
                 {
-                    // Trả lại tin nhắn về hàng đợi nếu quá trình xử lý (onMessage) bị lỗi
                     channel.BasicNack(args.DeliveryTag, false, true);
                 }
             };

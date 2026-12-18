@@ -7,12 +7,10 @@ namespace Site.Domain.Entities
 {
     public class Screen : BaseEntity
     {
-        // --- Properties ---
         public string ScreenId { get; private set; } = null!;
         public string ScreenName { get; private set; } = null!;
         public string ModuleId { get; private set; } = null!;
 
-        // --- Constructors ---
         protected Screen()
         {
         }
@@ -35,7 +33,6 @@ namespace Site.Domain.Entities
             SetModuleId(row.Field<string>("ModuleId") ?? throw new AppException("ModuleId is required"));
         }
 
-        // --- Guard Methods / Setters ---
         public void SetAutoId(long autoId)
         {
             if (autoId <= 0)

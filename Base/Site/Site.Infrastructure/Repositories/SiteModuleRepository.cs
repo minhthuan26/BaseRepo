@@ -57,8 +57,6 @@ namespace Site.Infrastructure.Repositories
 
                 input.SetAuditInfo(_auditContext.UserName, _auditContext.DeviceId, _auditContext.DeviceName);
 
-                // Mặc định TẮT (Inactive) khi mới cấp entitlement - đúng nguyên tắc "mặc định tắt, Site nào cần
-                // thì bật" (xem tài liệu thiết kế mục 04). Chỉ ghi đè khi ops chủ động truyền Status khác trong input.
                 var initialStatus = input.Status.HasValue ? (int)input.Status.Value : (int)EntityStatus.Inactive;
 
                 int rowsAffected = await _dbContext.ExecuteAsync(@"
@@ -127,9 +125,6 @@ namespace Site.Infrastructure.Repositories
 
                 var targetStatus = input.Enable ? (int)EntityStatus.Active : (int)EntityStatus.Inactive;
 
-                // Chỉ UPDATE, không bao giờ INSERT ở đây - Site chỉ được bật/tắt Module ĐÃ được đội vận hành cấp
-                // (đã có dòng qua ProvisionSiteModule). rowsAffected = 0 nghĩa là chưa được cấp -> 404, không phải
-                // lỗi hệ thống, để FE biết hiển thị đúng "Site chưa mua Module này" thay vì "có lỗi xảy ra".
                 int rowsAffected = await _dbContext.ExecuteAsync(@"
                         Update tbl_Site_Module
                         Set Status = @Status,

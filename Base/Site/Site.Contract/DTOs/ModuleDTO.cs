@@ -9,9 +9,6 @@ using System.Threading.Tasks;
 namespace Site.Contract.DTOs
 {
     #region Input DTOs
-    // Module là danh mục dùng chung toàn hệ thống kể từ migration 04_globalize_module_catalog.sql (xem
-    // CommonLibs/BaseSQL/multi-tenant/README.md) - KHÔNG còn SiteId ở entity/DTO này nữa. Muốn biết/quản lý Site
-    // nào đang dùng/bật Module nào, dùng SiteModuleController/SiteModuleRepository (bảng tbl_Site_Module).
     public class ModuleInputDTO : BaseInputDTO
     {
         public string ModuleId { get; set; }

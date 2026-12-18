@@ -140,7 +140,6 @@ namespace Site.Infrastructure.Repositories
                     throw new AppException($"[{_errorPrefix}UpdateFunction-04] Failed to update function.", HttpStatusCode.InternalServerError);
                 }
 
-                // FunctionName/ScreenId/Status vừa đổi -> xoá cache Redis của mọi user có Role đang gán Function này.
                 await InvalidateUsersCacheByFunction(input.FunctionId, cancellationToken);
 
                 return _mapper.Map<FunctionOutputDTO>(input);
@@ -371,7 +370,6 @@ namespace Site.Infrastructure.Repositories
                 },
                     cancellationToken: cancellationToken);
 
-                // Status/ScreenId của mọi Function trong batch có thể vừa đổi -> xoá cache Redis của user liên quan.
                 foreach (var functionId in functions.Select(f => f.FunctionId).Distinct())
                 {
                     await InvalidateUsersCacheByFunction(functionId, cancellationToken);
@@ -434,10 +432,6 @@ namespace Site.Infrastructure.Repositories
         /// </summary>
         private async Task InvalidateUsersCacheByFunction(string functionId, CancellationToken cancellationToken)
         {
-            // Khoá cache Redis dùng AutoId (không phải UserId - UserId không còn unique toàn cục kể từ khi
-            // Login()/AuthorizationMiddleware đổi sang AutoId). Join RF -> UR theo đúng cặp (RoleId, SiteId) - cả
-            // 2 bảng đều đã có cột SiteId từ migration 05 - để không gộp nhầm Role trùng tên giữa 2 Site, rồi Join
-            // tiếp sang tbl_Users theo (UserId, SiteId) để lấy đúng AutoId.
             var autoIds = await _dbContext.QueryAsync<long>(@"
                 Select Distinct u.AutoId
                 From tbl_Role_Function RF

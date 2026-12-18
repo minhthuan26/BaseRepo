@@ -6,7 +6,6 @@ namespace AdministrativeUnit.Domain.Entities
 {
     public class Ward : BaseEntity
     {
-        // --- Properties ---
         public string Code { get; private set; } = null!;
         public string Name { get; private set; } = null!;
         public string? Type { get; private set; }
@@ -14,7 +13,6 @@ namespace AdministrativeUnit.Domain.Entities
         public string ProvinceCode { get; private set; } = null!;
         public string? Slug { get; private set; }
 
-        // --- Constructors ---
         protected Ward()
         {
         }
@@ -40,7 +38,6 @@ namespace AdministrativeUnit.Domain.Entities
             SetSlug(row.Field<string?>("Slug"));
         }
 
-        // --- Guard Methods / Setters ---
         public void SetAutoId(long autoId)
         {
             if (autoId <= 0)

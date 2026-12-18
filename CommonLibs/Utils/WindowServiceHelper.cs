@@ -13,11 +13,11 @@ namespace CommonLibs.Utils
     /// </summary>
     public enum WindowsServiceStatus
     {
-        NotInstalled, // Chưa cài đặt trên máy
-        Stopped,      // Đang dừng
-        Running,      // Đang chạy
-        Pending,      // Đang trong quá trình chuyển đổi (Đang bật/Đang tắt)
-        Unknown       // Không xác định (Lỗi hệ thống hoặc hệ điều hành không hỗ trợ)
+        NotInstalled,
+        Stopped,
+        Running,
+        Pending,
+        Unknown
     }
 
     public static class WindowsServiceHelper
@@ -38,7 +38,7 @@ namespace CommonLibs.Utils
             {
                 using (var sc = new ServiceController(serviceName))
                 {
-                    sc.Refresh(); // Cập nhật trạng thái mới nhất từ OS
+                    sc.Refresh();
 
                     return sc.Status switch
                     {
@@ -54,7 +54,6 @@ namespace CommonLibs.Utils
             }
             catch (InvalidOperationException)
             {
-                // Ngoại lệ này ném ra khi không tìm thấy Service Name tương ứng trong hệ thống
                 return WindowsServiceStatus.NotInstalled;
             }
             catch
@@ -81,7 +80,6 @@ namespace CommonLibs.Utils
                     sc.Start();
 
                     var timeout = TimeSpan.FromSeconds(timeoutSeconds);
-                    // Sử dụng Task.Run để giải phóng Thread Pool khi đợi Service chuyển trạng thái
                     await Task.Run(() => sc.WaitForStatus(ServiceControllerStatus.Running, timeout), cancellationToken);
 
                     return true;
@@ -108,7 +106,7 @@ namespace CommonLibs.Utils
                     sc.Refresh();
                     if (sc.Status == ServiceControllerStatus.Stopped) return true;
 
-                    if (!sc.CanStop) return false; // Service hệ thống hoặc cấu hình không cho phép dừng
+                    if (!sc.CanStop) return false;
 
                     sc.Stop();
 
@@ -129,7 +127,6 @@ namespace CommonLibs.Utils
         /// </summary>
         public static async Task<bool> RestartServiceAsync(string serviceName, int timeoutSeconds = 30, CancellationToken cancellationToken = default)
         {
-            // Thực hiện Stop trước, sau đó Start lại
             bool isStopped = await StopServiceAsync(serviceName, timeoutSeconds, cancellationToken);
             if (!isStopped) return false;
 

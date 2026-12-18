@@ -31,7 +31,6 @@ namespace Gateway.Api.Controllers
                 Data = data
             };
             var result = await _mediator.Send(command);
-            // Lưu refresh token vào cookie
             var cookieOptions = new CookieOptions
             {
                 HttpOnly = true,
@@ -58,7 +57,6 @@ namespace Gateway.Api.Controllers
         {
             LogoutCommand command = new();
             var result = await _mediator.Send(command);
-            // Lưu refresh token vào cookie
             _httpContext.HttpContext?.Response.Cookies.Delete(
                  "RefreshToken",
                  new CookieOptions
@@ -89,7 +87,6 @@ namespace Gateway.Api.Controllers
         {
             RenewTokenCommand command = new();
             var result = await _mediator.Send(command);
-            // Lưu refresh token mới vào cookie
             var cookieOptions = new CookieOptions
             {
                 HttpOnly = true,

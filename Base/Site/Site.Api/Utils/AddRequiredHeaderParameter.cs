@@ -9,7 +9,6 @@ namespace Site.Api.Utils
         {
             operation.Parameters ??= new List<IOpenApiParameter>();
 
-            // Thêm Header X-Device-ID
             operation.Parameters.Add(new OpenApiParameter
             {
                 Name = "X-Device-ID",
@@ -23,7 +22,6 @@ namespace Site.Api.Utils
                 }
             });
 
-            // Thêm Header X-Device-Name
             operation.Parameters.Add(new OpenApiParameter
             {
                 Name = "X-Device-Name",

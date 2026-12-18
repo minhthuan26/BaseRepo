@@ -14,26 +14,22 @@ namespace CommonLibs.Logging
     {
         public static void AddDynamicLogging(this WebApplicationBuilder builder)
         {
-            // 1. Đăng ký LoggingOptions vào DI container (Chỉ cần gọi 1 lần ở đây)
             builder.Services.Configure<LoggingOptions>(builder.Configuration.GetSection("Logging"));
 
-            // 2. Đọc trực tiếp giá trị Provider từ file config
             var provider = builder.Configuration.GetValue<string>("Logging:Provider") ?? "Serilog";
 
-            // 3. Quyết định thư viện sẽ được Load
             if (provider.Equals("Log4net", StringComparison.OrdinalIgnoreCase))
             {
                 builder.AddSharedLog4net();
             }
             else
             {
-                builder.AddSharedSerilog(); // Default là Serilog
+                builder.AddSharedSerilog();
             }
         }
 
         public static void UseDynamicLogging(this WebApplication app)
         {
-            // Lấy option từ DI ra để kiểm tra
             var options = app.Services.GetRequiredService<IOptions<LoggingOptions>>().Value;
 
             if (options.Provider.Equals("Log4net", StringComparison.OrdinalIgnoreCase))

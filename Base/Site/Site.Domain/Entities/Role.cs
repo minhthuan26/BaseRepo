@@ -11,12 +11,10 @@ namespace Site.Domain.Entities
 {
     public class Role : BaseEntity
     {
-        // --- Properties ---
         public string RoleId { get; private set; } = null!;
         public string RoleName { get; private set; } = null!;
         public string SiteId { get; private set; } = null!;
 
-        // --- Constructors ---
         protected Role()
         {
         }
@@ -39,7 +37,6 @@ namespace Site.Domain.Entities
             SetSiteId(row.Field<string>("SiteId") ?? throw new AppException("SiteId is required"));
         }
 
-        // --- Guard Methods / Setters ---
         public void SetAutoId(long autoId)
         {
             if (autoId <= 0)

@@ -55,7 +55,6 @@ public static partial class MigrationScriptLoader
             seenVersions[version] = fileName;
 
             string rawContent = File.ReadAllText(filePath, Encoding.UTF8);
-            // Bỏ BOM và chuẩn hóa CRLF -> LF để checksum không lệch giữa các hệ điều hành / cấu hình git autocrlf
             string normalizedContent = rawContent
                 .TrimStart('\uFEFF')
                 .Replace("\r\n", "\n", StringComparison.Ordinal)

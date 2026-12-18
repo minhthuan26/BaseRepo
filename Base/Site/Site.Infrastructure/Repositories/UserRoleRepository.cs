@@ -64,20 +64,6 @@ namespace Site.Infrastructure.Repositories
                     throw new AppException($"[{_errorPrefix}CreateUserRole-08] SiteId is required.", HttpStatusCode.BadRequest);
                 }
 
-                // Role phải thuộc 1 Site cụ thể. tbl_User_Site (quan hệ N-N User-Site) ĐÃ BỊ XOÁ ở migration
-                // multi-tenant (xem CommonLibs/BaseSQL/multi-tenant/README.md) - User giờ chỉ thuộc đúng 1 Site,
-                // gắn thẳng tbl_Users.SiteId. Điều kiện "user là thành viên Site" đổi thành so khớp trực tiếp
-                // User.SiteId == Role.SiteId. Lọc theo (UserId, SiteId) ở đây vừa xác định đúng User (UserId
-                // không còn unique toàn cục, chỉ unique theo từng Site) vừa enforce luôn ràng buộc "Role và User
-                // phải cùng Site" trong 1 câu query.
-                //
-                // QUAN TRỌNG: câu SELECT phải lọc thêm SiteId = @SiteId (Site của NGƯỜI GỌI, input.SiteId - Controller
-                // gán từ claim "site_id", không đọc từ client) ngay từ đầu, KHÔNG được resolve roleSiteId chỉ bằng
-                // RoleId rồi so sánh sau. Từ 08_fix_roleid_unique_scope.sql, RoleId không còn unique toàn cục - nếu
-                // chỉ lọc theo RoleId, 2 Site cùng có RoleId trùng tên (đúng kịch bản test cách ly 2 Site) sẽ khiến
-                // QueryFirstOrDefaultAsync trả về MỘT TRONG HAI dòng một cách không xác định (không có ORDER BY) -
-                // có thể vô tình chặn nhầm chính Role hợp lệ của Site người gọi (roleSiteId "trúng" ngẫu nhiên dòng
-                // của Site kia), một lỗi thật đã bị phát hiện chính lúc viết test cách ly 2 Site.
                 var roleSiteId = await _dbContext.QueryFirstOrDefaultAsync<string>(@"
                     Select SiteId From tbl_Roles Where RoleId = @RoleId And SiteId = @SiteId And Status = 1",
                     new { RoleId = input.RoleId, SiteId = input.SiteId },
@@ -87,16 +73,11 @@ namespace Site.Infrastructure.Repositories
                     throw new AppException($"[{_errorPrefix}CreateUserRole-05] Role with RoleId '{input.RoleId}' not found in your Site.", HttpStatusCode.NotFound);
                 }
 
-                // Check trùng PHẢI lọc theo SiteId của Role: (UserId, RoleId) không unique toàn cục, 2 Site khác
-                // nhau hoàn toàn có thể có cùng cặp UserId/RoleId (đúng kịch bản test cách ly 2 Site) - nếu không
-                // lọc SiteId, User ở Site B sẽ bị chặn nhầm "already exists" chỉ vì Site A tình cờ có cùng cặp ID.
                 if (await CheckUserRoleExists(input.UserId, input.RoleId, roleSiteId, cancellationToken))
                 {
                     throw new AppException($"[{_errorPrefix}CreateUserRole-04] UserRole with UserId '{input.UserId}' and RoleId '{input.RoleId}' already exists in Site '{roleSiteId}'.", HttpStatusCode.Conflict);
                 }
 
-                // Chỉ cần AutoId (khoá cache Redis) - không cần hydrate cả entity User, và Site service vốn
-                // không có entity User riêng (tbl_Users thuộc Gateway) nên chỉ query scalar là đủ và an toàn.
                 var userAutoId = await _dbContext.QueryFirstOrDefaultAsync<long?>(@"
                     Select AutoId From tbl_Users Where UserId = @UserId And SiteId = @SiteId And Status = 1",
                     new { UserId = input.UserId, SiteId = roleSiteId },
@@ -126,9 +107,6 @@ namespace Site.Infrastructure.Repositories
                     throw new AppException($"[{_errorPrefix}CreateUserRole-07] Failed to create user role.", HttpStatusCode.InternalServerError);
                 }
 
-                // Quyền của user vừa thay đổi (thêm 1 Role) -> xoá cache Redis để lần request kế tiếp nạp lại dữ
-                // liệu mới. Khoá theo AutoId (không phải UserId - UserId không còn unique toàn cục) để khớp đúng
-                // định dạng cache key mà Login()/AuthorizationMiddleware dùng (auth:user-permissions:{autoId}).
                 await _redisService.RemoveAsync(UserPermissionCache.GetCacheKey(userAutoId.Value.ToString()));
 
                 return _mapper.Map<UserRoleOutputDTO>(input);
@@ -148,18 +126,6 @@ namespace Site.Infrastructure.Repositories
                     throw new AppException($"[{_errorPrefix}GetUserRoleById-03] SiteId is required.", HttpStatusCode.BadRequest);
                 }
 
-                // tbl_User_Role.RoleId không unique toàn cục (mỗi Site có RoleId riêng, có thể trùng chuỗi giữa
-                // các Site) và UserId cũng vậy. Where chỉ theo (UserId, RoleId) như code cũ có thể vô tình khớp
-                // đúng cặp UserId/RoleId của MỘT SITE KHÁC nếu 2 Site tình cờ dùng cùng ID - đây chính là kịch bản
-                // rò rỉ chéo Site mà test cách ly 2 Site cần chứng minh KHÔNG xảy ra.
-                //
-                // QUAN TRỌNG: siteId ở đây PHẢI là Site của người gọi (CurrentSiteId, Controller truyền xuống),
-                // KHÔNG được resolve "Site của Role" chỉ bằng RoleId một mình - kể từ khi RoleId được phép trùng
-                // giữa 2 Site (08_fix_roleid_unique_scope.sql), 1 câu Select SiteId From tbl_Roles Where RoleId =
-                // @RoleId (không kèm SiteId) sẽ ambiguous, QueryFirstOrDefaultAsync trả về 1 trong 2 dòng một cách
-                // không xác định (không ORDER BY) - lỗi thật đã bị phát hiện chính lúc viết test cách ly 2 Site.
-                // Lọc thẳng theo (RoleId, SiteId = siteId) loại bỏ hoàn toàn sự mập mờ này, đồng thời tự nhiên trả
-                // NotFound nếu Role đó không thuộc đúng Site của người gọi (không rò rỉ dữ liệu Site khác).
                 var roleExists = await _dbContext.QueryFirstOrDefaultAsync<int?>(@"
                     Select Top 1 1 From tbl_Roles Where RoleId = @RoleId And SiteId = @SiteId And Status = 1",
                     new { RoleId = roleId, SiteId = siteId },
@@ -278,16 +244,6 @@ namespace Site.Infrastructure.Repositories
                 {
                     throw new AppException($"[{_errorPrefix}DeleteUserRole-05] SiteId is required.", HttpStatusCode.BadRequest);
                 }
-                // RoleId chỉ thuộc đúng 1 Site - dùng để (a) lọc SiteId trên UPDATE/DELETE bên dưới (tránh xoá
-                // nhầm bản ghi của Site khác có cùng cặp UserId/RoleId) và (b) tra AutoId đúng User để xoá cache
-                // Redis đúng khoá (auth:user-permissions:{autoId}, không còn dùng UserId làm khoá).
-                //
-                // QUAN TRỌNG: phải lọc SiteId = @SiteId (Site của người gọi, input.SiteId - Controller gán từ
-                // claim "site_id") NGAY TRONG câu SELECT, KHÔNG được resolve roleSiteId chỉ bằng RoleId một mình.
-                // Từ 08_fix_roleid_unique_scope.sql, RoleId không còn unique toàn cục - lọc thiếu SiteId khiến
-                // QueryFirstOrDefaultAsync trả về MỘT TRONG HAI dòng không xác định (không ORDER BY) khi 2 Site
-                // cùng có RoleId trùng tên, có nguy cơ xoá nhầm UserRole của Site khác nếu tình cờ trùng cả
-                // UserId - lỗi thật đã bị phát hiện chính lúc viết test cách ly 2 Site.
                 var roleSiteId = await _dbContext.QueryFirstOrDefaultAsync<string>(@"
                     Select SiteId From tbl_Roles Where RoleId = @RoleId And SiteId = @SiteId And Status = 1",
                     new { RoleId = input.RoleId, SiteId = input.SiteId },
@@ -390,11 +346,6 @@ namespace Site.Infrastructure.Repositories
                     "#TempUserRoles",
                     cancellationToken: cancellationToken);
 
-                // Chỉ MERGE các dòng mà CẢ RoleId lẫn UserId đều thực sự thuộc đúng SiteId của người import (Inner
-                // Join với tbl_Roles/tbl_Users lọc SiteId = @SiteId) - dòng nào trong file CSV trỏ tới RoleId/UserId
-                // của Site khác (dù vô tình hay cố ý) sẽ bị loại thẳng khỏi tập nguồn S, không MERGE, không insert,
-                // không update. Nhờ vậy vừa tránh crash NOT NULL (SiteId luôn được set từ chính tbl_Roles) vừa chặn
-                // hẳn khả năng import chéo Site.
                 await _dbContext.ExecuteAsync(@"
                     MERGE tbl_User_Role AS T
                     USING (
@@ -446,9 +397,6 @@ namespace Site.Infrastructure.Repositories
                 },
                     cancellationToken: cancellationToken);
 
-                // Quyền của toàn bộ user trong batch (thuộc đúng Site đang import) vừa thay đổi -> xoá cache Redis
-                // theo AutoId (không phải UserId - UserId không còn unique toàn cục, khác định dạng khoá cache mà
-                // Login()/AuthorizationMiddleware dùng).
                 var affectedUserIds = userRoles.Select(ur => ur.UserId).Distinct().ToList();
                 var affectedAutoIds = await _dbContext.QueryAsync<long>(@"
                     Select AutoId From tbl_Users Where SiteId = @SiteId And UserId In @UserIds And Status = 1",
@@ -508,8 +456,6 @@ namespace Site.Infrastructure.Repositories
                     throw new AppException($"[{_errorPrefix}GetRolesByUser-02] SiteId is required.", HttpStatusCode.BadRequest);
                 }
 
-                // Bắt buộc lọc thêm UR.SiteId = @SiteId (và R.SiteId = @SiteId) - UserId/RoleId không còn unique
-                // toàn cục, thiếu điều kiện Site sẽ gộp nhầm Role của 1 User trùng UserId ở Site khác.
                 var roles = await _dbContext.QueryAsync<RoleEntity>(@"
                     Select R.* From tbl_Roles R
                     Inner Join tbl_User_Role UR On UR.RoleId = R.RoleId And UR.SiteId = R.SiteId

@@ -17,11 +17,9 @@ namespace Site.Domain.Entities
     /// </summary>
     public class SiteModule : BaseEntity
     {
-        // --- Properties ---
         public string SiteId { get; private set; } = null!;
         public string ModuleId { get; private set; } = null!;
 
-        // --- Constructors ---
         protected SiteModule()
         {
         }
@@ -42,7 +40,6 @@ namespace Site.Domain.Entities
             SetModuleId(row.Field<string>("ModuleId") ?? throw new AppException("ModuleId is required"));
         }
 
-        // --- Guard Methods / Setters ---
         public void SetAutoId(long autoId)
         {
             if (autoId <= 0)

@@ -29,7 +29,6 @@ namespace Site.Api.Controllers
         [RequireFunction("CreateRoleFunction")]
         public async Task<IActionResult> CreateRoleFunction([FromBody] RoleFunctionInputDTO data)
         {
-            // Chỉ được cấp Function cho Role thuộc đúng Site của người gọi.
             data.SiteId = CurrentSiteId;
             CreateRoleFunctionCommand command = new()
             {

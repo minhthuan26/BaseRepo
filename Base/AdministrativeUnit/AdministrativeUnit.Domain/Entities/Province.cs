@@ -6,14 +6,12 @@ namespace AdministrativeUnit.Domain.Entities
 {
     public class Province : BaseEntity
     {
-        // --- Properties ---
         public string Code { get; private set; } = null!;
         public string Name { get; private set; } = null!;
         public string? Type { get; private set; }
         public string? NameWithType { get; private set; }
         public string? Slug { get; private set; }
 
-        // --- Constructors ---
         protected Province()
         {
         }
@@ -37,7 +35,6 @@ namespace AdministrativeUnit.Domain.Entities
             SetSlug(row.Field<string?>("Slug"));
         }
 
-        // --- Guard Methods / Setters ---
         public void SetAutoId(long autoId)
         {
             if (autoId <= 0)

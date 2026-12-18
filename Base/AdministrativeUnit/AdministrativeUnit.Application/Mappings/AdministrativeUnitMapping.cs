@@ -8,7 +8,6 @@ namespace AdministrativeUnit.Application.Mappings
     {
         public AdministrativeUnitMapping()
         {
-            // Province
             CreateMap<ProvinceInputDTO, ProvinceOutputDTO>()
                 .ForMember(x => x.Status,
                     opt => opt.MapFrom(src => src.Status.ToString()));
@@ -16,7 +15,6 @@ namespace AdministrativeUnit.Application.Mappings
                 .ForMember(x => x.Status,
                     opt => opt.MapFrom(src => src.Status.ToString()));
 
-            // Ward
             CreateMap<WardInputDTO, WardOutputDTO>()
                 .ForMember(x => x.Status,
                     opt => opt.MapFrom(src => src.Status.ToString()));

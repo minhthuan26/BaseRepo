@@ -9,11 +9,6 @@ using System.Threading.Tasks;
 namespace Gateway.Contract.DTOs
 {
     #region Input DTOs
-    // SiteId trên các DTO dưới đây LUÔN bị Controller ghi đè bằng claim "site_id" của người gọi (CurrentSiteId)
-    // trước khi vào tới Repository - KHÔNG bao giờ tin theo giá trị client tự truyền lên (body/query/CSV import).
-    // tbl_Users.SiteId là ranh giới tenant (mỗi User chỉ thuộc đúng 1 Site, UserId chỉ unique trong phạm vi 1
-    // Site) - thiếu điều kiện này ở bất kỳ đâu trong CRUD User là có thể đụng/ghi đè nhầm User trùng UserId ở
-    // Site khác. Xem CommonLibs/BaseSQL/multi-tenant/README.md.
     public class UserInputDTO : BaseInputDTO
     {
         public string UserId { get; set; }

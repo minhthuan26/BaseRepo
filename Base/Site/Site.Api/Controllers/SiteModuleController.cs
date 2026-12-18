@@ -30,7 +30,6 @@ namespace Site.Api.Controllers
         {
         }
 
-        // ===================== NỘI BỘ - KHÔNG CÓ ROUTE YARP (xem Gateway/appsettings.json) =====================
 
         /// <summary>Đội vận hành cấp Module mới cho 1 Site (Site vừa mua thêm gói). Mặc định tạo dòng ở
         /// trạng thái TẮT - Site Admin tự bật lại sau qua ToggleSiteModule.</summary>
@@ -71,7 +70,6 @@ namespace Site.Api.Controllers
             });
         }
 
-        // ===================== CÔNG KHAI QUA GATEWAY - Site Admin tự quản lý Module của Site mình =====================
 
         /// <summary>Site Admin xem danh sách Module đã được cấp (mọi trạng thái bật/tắt) cho ĐÚNG Site của
         /// chính mình - SiteId luôn lấy từ claim "site_id" trong token, không nhận qua tham số.</summary>

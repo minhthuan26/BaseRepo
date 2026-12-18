@@ -92,9 +92,6 @@ public sealed class GlobalExceptionMiddleware
         context.Response.Clear();
         context.Response.ContentType = "application/json; charset=utf-8";
 
-        // AppException là lỗi nghiệp vụ đã được service tự throw kèm đúng HttpStatusCode + message dành cho
-        // client (VD 400 sai mật khẩu, 404 không tìm thấy...) - phải trả nguyên Code/Message đó thay vì luôn
-        // ép về 500, nếu không FE không cách nào phân biệt được lỗi nghiệp vụ với lỗi hệ thống thật.
         var isBusinessException = exception is AppException;
         var statusCode = isBusinessException ? ((AppException)exception).Code : HttpStatusCode.InternalServerError;
         context.Response.StatusCode = (int)statusCode;

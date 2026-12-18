@@ -21,7 +21,6 @@ namespace CommonLibs.DTOs
         public string? Status { get; set; }
         public string? DeviceName { get; set; }
         public string? DeviceId { get; set; }
-        //public string? Type { get; set; }
     }
 
     public class BaseInputDTO
@@ -33,7 +32,6 @@ namespace CommonLibs.DTOs
         public EntityStatus? Status { get; set; }
         public string? DeviceName { get; set; }
         public string? DeviceId { get; set; }
-        //public string? Type { get; set; }
         public virtual Dictionary<string, string> HeaderMappings => new();
 
         public static Dictionary<string, string> GetHeaders<T>()

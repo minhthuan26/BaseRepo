@@ -10,7 +10,6 @@ namespace CommonLibs.Utils
 
         public static class CypherHelper
         {
-            // ===== UTF8 helpers =====
 
             public static byte[] Utf8ToByteArray(string str)
             {
@@ -22,7 +21,6 @@ namespace CommonLibs.Utils
                 return Encoding.UTF8.GetString(bytes);
             }
 
-            // ===== Base64 helpers =====
 
             public static string ByteArrayToBase64(byte[] bytes)
             {
@@ -37,10 +35,9 @@ namespace CommonLibs.Utils
 
         public static class AesCypher
         {
-            private const int IvSize = 12;      // 96 bits (WebCrypto standard)
-            private const int TagSize = 16;     // 128 bits auth tag
+            private const int IvSize = 12;
+            private const int TagSize = 16;
 
-            // ===== AES Key Generator =====
             public static byte[] GenerateAesKey(int keySize = 512)
             {
                 if (keySize is not (128 or 192 or 256 or 512))
@@ -49,7 +46,6 @@ namespace CommonLibs.Utils
                 return RandomNumberGenerator.GetBytes(keySize / 8);
             }
 
-            // ===== AES Encrypt =====
             public static AesEncrypted Encrypt(string plainText, byte[] key)
             {
                 var iv = RandomNumberGenerator.GetBytes(IvSize);
@@ -67,7 +63,6 @@ namespace CommonLibs.Utils
                     tag: tag
                 );
 
-                // WebCrypto returns cipher + tag together → we must do the same
                 var combinedCipher = new byte[cipherText.Length + tag.Length];
                 Buffer.BlockCopy(cipherText, 0, combinedCipher, 0, cipherText.Length);
                 Buffer.BlockCopy(tag, 0, combinedCipher, cipherText.Length, tag.Length);
@@ -78,7 +73,6 @@ namespace CommonLibs.Utils
                 );
             }
 
-            // ===== AES Decrypt =====
             public static string Decrypt(string cipherTextBase64, string ivBase64, byte[] key)
             {
                 var iv = CypherHelper.Base64ToByteArray(ivBase64);
@@ -107,7 +101,6 @@ namespace CommonLibs.Utils
 
         public static class RsaCypher
         {
-            // ===== Generate RSA Key Pair =====
             public static RsaKeyPair GenerateKeys(int modulusLength = 2048, HashAlgorithmName hashAlgorithm = default)
             {
                 if (hashAlgorithm == default)
@@ -121,7 +114,6 @@ namespace CommonLibs.Utils
                 );
             }
 
-            // ===== Export Keys =====
 
             public static string ExportPublicKey(RSA publicKey)
             {
@@ -135,7 +127,6 @@ namespace CommonLibs.Utils
                 return CypherHelper.ByteArrayToBase64(bytes);
             }
 
-            // ===== Import Keys =====
 
             public static RSA ImportPublicKey(
                 string base64,
@@ -165,7 +156,6 @@ namespace CommonLibs.Utils
                 return rsa;
             }
 
-            // ===== Encrypt / Decrypt =====
 
             public static string Encrypt(string message, RSA publicKey, HashAlgorithmName hashAlgorithm = default)
             {
@@ -197,7 +187,6 @@ namespace CommonLibs.Utils
                 return CypherHelper.ByteArrayToUtf8(plain);
             }
 
-            // ===== Padding Resolver =====
 
             private static RSAEncryptionPadding GetOaepPadding(HashAlgorithmName hash)
             {

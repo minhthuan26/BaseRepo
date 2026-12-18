@@ -19,7 +19,6 @@ public class HttpServiceHttpClient
         var httpContext = _httpContextAccessor.HttpContext;
         if (httpContext != null && httpContext.Request.Headers.TryGetValue("X-Correlation-ID", out var correlationId))
         {
-            // Tự động đính kèm mã vết log vào request tiếp theo
             if (!_httpClient.DefaultRequestHeaders.Contains("X-Correlation-ID"))
             {
                 _httpClient.DefaultRequestHeaders.Remove("X-Correlation-ID");

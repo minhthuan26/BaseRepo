@@ -6,8 +6,6 @@ using System.Text.Json.Nodes;
 
 namespace CommonLibs.Logging
 {
-    // Dùng chung cho mọi nơi log HTTP body/query và tham số SQL (SerilogExtension, Log4netExtension,
-    // GlobalExceptionMiddleware, SqlLoggingHelper) để đảm bảo dữ liệu nhạy cảm luôn được che nhất quán.
     public static class SensitiveDataMasker
     {
         public const string MaskedValue = "***";
@@ -154,7 +152,6 @@ namespace CommonLibs.Logging
                 MaskJsonNode(node);
                 return node.ToJsonString(JsonOptions);
             }
-            // Fail-closed: System.Text.Json có thể ném loại ngoại lệ khác (vd: ArgumentException với surrogate lẻ)
             catch (Exception)
             {
                 return BodyNotLogged;

@@ -15,7 +15,6 @@ public class GrpcClientHelper
 
     public TClient CreateClient<TClient>(string serviceUrl) where TClient : ClientBase<TClient>
     {
-        // Khởi tạo Channel kết nối
         var channel = GrpcChannel.ForAddress(serviceUrl, new GrpcChannelOptions
         {
             HttpHandler = new SocketsHttpHandler
@@ -25,12 +24,10 @@ public class GrpcClientHelper
             }
         });
 
-        // Tạo Client tương ứng từ file .proto
         var client = (TClient)Activator.CreateInstance(typeof(TClient), channel)!;
         return client;
     }
 
-    // Hàm hỗ trợ tự động găm mã Correlation ID vào gRPC Metadata (Header của gRPC)
     public Metadata GetMetadataWithTrace()
     {
         var metadata = new Metadata();

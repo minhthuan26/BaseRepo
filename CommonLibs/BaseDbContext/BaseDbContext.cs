@@ -100,7 +100,6 @@ namespace CommonLibs.BaseDbContext
             {
                 foreach (var mapping in columnMappings)
                 {
-                    // Property -> SQL Column
                     bulk.ColumnMappings.Add(mapping.Value, mapping.Key);
                 }
             }

@@ -12,13 +12,10 @@ namespace AdministrativeUnit.Infrastructure
     {
         public static IServiceCollection AddAdministrativeUnitInfrastructure(this IServiceCollection services, IConfiguration configuration)
         {
-            // 1. Đăng ký các dịch vụ đảm bảo khởi động (EnsureServiceRunning) nếu cần thiết
             services.AddEnsureServiceRunning();
 
-            // 2. Đăng ký các service chung từ CommonLibs
             services.AddCommonServices<AdministrativeUnitDbContext>(configuration, "AdministrativeUnit.Application");
 
-            // 3. Đăng ký các Repository nội bộ
             services.AddScoped<JwtSecurityTokenHandler>();
             services.AddScoped<IProvinceRepository, ProvinceRepository>();
             services.AddScoped<IWardRepository, WardRepository>();

@@ -30,9 +30,6 @@ namespace CommonLibs.Utils
         {
             using (var serverManager = new ServerManager())
             {
-                //-----------------------------------
-                // APP POOL
-                //-----------------------------------
                 var appPool = serverManager.ApplicationPools[appPoolName];
 
                 if (appPool == null)
@@ -40,33 +37,21 @@ namespace CommonLibs.Utils
                     appPool = serverManager.ApplicationPools.Add(appPoolName);
                 }
 
-                // .NET Version
                 appPool.ManagedRuntimeVersion = dotNetVersion;
-                // "" => No Managed Code
-                // "v4.0"
-                // "v2.0"
 
-                // Pipeline
                 appPool.ManagedPipelineMode =
                     integratedPipeline
                     ? ManagedPipelineMode.Integrated
                     : ManagedPipelineMode.Classic;
 
-                // 32-bit
                 appPool.Enable32BitAppOnWin64 = enable32Bit;
 
-                // Auto start
                 appPool.AutoStart = true;
 
-                // Idle timeout
                 appPool.ProcessModel.IdleTimeout = TimeSpan.FromMinutes(20);
 
-                // Recycle every 29 hours
                 appPool.Recycling.PeriodicRestart.Time = TimeSpan.FromHours(29);
 
-                //-----------------------------------
-                // SITE
-                //-----------------------------------
                 var site = serverManager.Sites[siteName];
 
                 if (site == null)
@@ -89,7 +74,6 @@ namespace CommonLibs.Utils
                         "http");
                 }
 
-                // Assign app pool
                 site.Applications["/"].ApplicationPoolName = appPoolName;
 
                 serverManager.CommitChanges();

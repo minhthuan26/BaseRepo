@@ -10,7 +10,6 @@ namespace CommonLibs.Services
 {
     public static class DatabaseExtensions
     {
-        // Hàm gom chung logic cấu hình DbContext với SQL Server cho tất cả các service
         public static IServiceCollection AddSharedDbContext<TDbContext>(this IServiceCollection services, string connectionString)
             where TDbContext : DbContext
         {

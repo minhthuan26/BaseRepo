@@ -31,8 +31,6 @@ namespace Gateway.Api.Controllers
         [RequireFunction("CreateUser")]
         public async Task<IActionResult> CreateUser([FromBody] UserInputDTO data)
         {
-            // User mới luôn được tạo trong đúng Site của người gọi (claim "site_id") - không cho client tự
-            // truyền SiteId khác trong body để tạo User ở Site khác.
             data.SiteId = CurrentSiteId;
             CreateUserCommand command = new()
             {
@@ -53,8 +51,6 @@ namespace Gateway.Api.Controllers
         public async Task<IActionResult> UpdateUser([FromRoute] string userId, [FromBody] UserInputDTO data)
         {
             data.UserId = userId;
-            // Chỉ được sửa User thuộc đúng Site của người gọi - không cho sửa nhầm/cố ý User trùng UserId ở Site
-            // khác bằng cách so khớp thêm SiteId ở tầng Repository.
             data.SiteId = CurrentSiteId;
             UpdateUserCommand command = new()
             {
@@ -91,8 +87,6 @@ namespace Gateway.Api.Controllers
         [HttpGet("")]
         public async Task<IActionResult> GetAllUsers([FromQuery] UserFilterDTO filter)
         {
-            // Ghi đè SiteId bằng claim của người gọi - không cho client tự truyền SiteId khác qua query string để
-            // liệt kê User của Site khác.
             filter.SiteId = CurrentSiteId;
             GetAllUsersQuery query = new GetAllUsersQuery()
             {

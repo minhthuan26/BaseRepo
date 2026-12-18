@@ -29,9 +29,6 @@ namespace Site.Api.Controllers
         [RequireFunction("CreateRole")]
         public async Task<IActionResult> CreateRole([FromBody] RoleInputDTO data)
         {
-            // Role mới luôn thuộc đúng Site của người gọi (claim "site_id") - không cho client tự truyền SiteId
-            // khác trong body để tạo Role ở Site khác (đặc biệt quan trọng từ khi RoleId được phép trùng giữa
-            // các Site - xem CommonLibs/BaseSQL/multi-tenant/08_fix_roleid_unique_scope.sql).
             data.SiteId = CurrentSiteId;
             CreateRoleCommand command = new()
             {
@@ -52,8 +49,6 @@ namespace Site.Api.Controllers
         public async Task<IActionResult> UpdateRole([FromRoute] string roleId, [FromBody] RoleInputDTO data)
         {
             data.RoleId = roleId;
-            // Chỉ được sửa Role thuộc đúng Site của người gọi - RoleId không còn unique toàn cục nên phải so
-            // khớp thêm SiteId ở tầng Repository để không sửa nhầm Role trùng RoleId ở Site khác.
             data.SiteId = CurrentSiteId;
             UpdateRoleCommand command = new()
             {

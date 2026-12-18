@@ -89,14 +89,11 @@ namespace CommonLibs.Logging
                    type == typeof(Guid);
         }
 
-        // Build sẵn script "DECLARE @Param TYPE = value;" từ Parameters để copy thẳng vào SSMS chạy lại
-        // câu SQL kèm giá trị thật khi cần debug, thay vì phải tự gõ tay từng biến từ object/JSON.
         public static string BuildDeclareStatements(IReadOnlyDictionary<string, object?> parameters)
         {
             if (parameters.Count == 0)
                 return "(none)";
 
-            // Mỗi DECLARE một dòng (kể cả dòng cuối) để copy vào SSMS dễ đọc, câu SQL bắt đầu ở dòng mới.
             return string.Concat(parameters.Select(kv => $"DECLARE @{kv.Key} {ToSqlDeclaration(kv.Value)};{Environment.NewLine}"));
         }
 

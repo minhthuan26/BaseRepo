@@ -46,11 +46,6 @@ namespace Site.Infrastructure.Repositories
 
                 var tree = new PermissionTreeDTO { SiteId = siteId, RoleId = roleId };
 
-                // tbl_Modules.SiteId đã bị xoá (migration 04_globalize_module_catalog.sql - Module giờ là danh
-                // mục dùng chung toàn hệ thống). "Site nào có Module nào" giờ xác định qua entitlement
-                // tbl_Site_Module (bảng bật/tắt theo Site, xem 03_create_site_module.sql), không còn cột trực
-                // tiếp trên tbl_Modules nữa - phải Join qua bảng này để biết Module nào thực sự thuộc/được bật
-                // cho đúng SiteId đang xem cây quyền.
                 var modules = (await _dbContext.QueryAsync<ModuleEntity>(@"
                     Select m.* From tbl_Modules m
                     Inner Join tbl_Site_Module sm On sm.ModuleId = m.ModuleId
@@ -78,9 +73,6 @@ namespace Site.Infrastructure.Repositories
                 var assignedFunctionIds = new HashSet<string>();
                 if (!string.IsNullOrWhiteSpace(roleId))
                 {
-                    // Lọc thêm SiteId - RoleId không còn unique toàn cục kể từ 08_fix_roleid_unique_scope.sql.
-                    // Thiếu điều kiện này có thể vô tình đọc/hiển thị IsAssigned theo Role trùng RoleId của Site
-                    // khác (siteId truyền vào roleId không thuộc về).
                     var assigned = await _dbContext.QueryAsync<string>(
                         "Select FunctionId From tbl_Role_Function Where RoleId = @RoleId And SiteId = @SiteId And Status = 1",
                         new { RoleId = roleId, SiteId = siteId }, cancellationToken);
@@ -125,9 +117,6 @@ namespace Site.Infrastructure.Repositories
                     throw new AppException($"[{_errorPrefix}AssignRolePermissions-03] SiteId is required.", HttpStatusCode.BadRequest);
                 }
 
-                // Lọc thêm SiteId - RoleId không còn unique toàn cục kể từ 08_fix_roleid_unique_scope.sql. Đồng
-                // thời chặn Site A (dù có quyền Function AssignRolePermissions) cấp/thu quyền cho Role thuộc Site
-                // B nếu tình cờ biết RoleId đó.
                 var roleExists = await _dbContext.QueryFirstOrDefaultAsync<int?>(
                     "Select Top 1 1 From tbl_Roles Where RoleId = @RoleId And SiteId = @SiteId And Status = 1",
                     new { RoleId = roleId, SiteId = siteId }, cancellationToken);
@@ -156,8 +145,6 @@ namespace Site.Infrastructure.Repositories
                 {
                     foreach (var functionId in toInsert)
                     {
-                        // SiteId bắt buộc phải set (NOT NULL từ 05_add_siteid_to_role_tables.sql) - câu INSERT cũ
-                        // thiếu cột này sẽ crash.
                         await _dbContext.ExecuteAsync(@"
                             Insert Into tbl_Role_Function (RoleId, FunctionId, SiteId, Status, CreatedDate, CreatedBy, DeviceName, DeviceId)
                             Values (@RoleId, @FunctionId, @SiteId, 1, @CreatedDate, @CreatedBy, @DeviceName, @DeviceId)",
@@ -210,7 +197,6 @@ namespace Site.Infrastructure.Repositories
                     }
                 }, cancellationToken);
 
-                // Quyền của mọi user đang có Role này vừa thay đổi -> xoá cache Redis tương ứng.
                 await InvalidateUsersCacheByRole(roleId, siteId, cancellationToken);
 
                 return desiredFunctionIds;
@@ -229,14 +215,6 @@ namespace Site.Infrastructure.Repositories
         /// </summary>
         private async Task InvalidateUsersCacheByRole(string roleId, string siteId, CancellationToken cancellationToken)
         {
-            // Khoá cache Redis dùng AutoId (Login()/AuthorizationMiddleware đã đổi sang AutoId từ UserId - UserId
-            // không còn unique toàn cục) - Join thẳng sang tbl_Users theo (UserId, SiteId) của chính dòng
-            // tbl_User_Role đó (không chỉ theo UserId) để lấy đúng AutoId, tránh xoá nhầm cache của 1 User trùng
-            // UserId ở Site khác.
-            //
-            // Bắt buộc lọc thêm ur.SiteId = @SiteId - RoleId không còn unique toàn cục kể từ
-            // 08_fix_roleid_unique_scope.sql, thiếu điều kiện này sẽ vô tình xoá luôn cache của User ở Site KHÁC
-            // chỉ vì Role của Site đó tình cờ trùng RoleId với Role vừa đổi quyền ở Site hiện tại.
             var autoIds = await _dbContext.QueryAsync<long>(@"
                 Select Distinct u.AutoId
                 From tbl_User_Role ur

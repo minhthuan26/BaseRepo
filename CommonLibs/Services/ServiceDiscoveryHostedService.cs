@@ -236,7 +236,6 @@ namespace CommonLibs.Services
                 await _heartbeatTask;
         }
 
-        // Hàm hỗ trợ lấy IP/Port ứng dụng đang chạy
         private string GetServerUrl()
         {
             var feature = _server.Features.Get<IServerAddressesFeature>();

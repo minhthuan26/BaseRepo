@@ -21,22 +21,19 @@ namespace CommonLibs.Services
         {
             _queueName = queueName;
 
-            // Đọc cấu hình từ appsettings của service đang chạy
             var factory = new ConnectionFactory
             {
                 HostName = configuration["RabbitMQ:HostName"] ?? "localhost",
                 UserName = configuration["RabbitMQ:UserName"] ?? "guest",
                 Password = configuration["RabbitMQ:Password"] ?? "guest",
                 Port = int.Parse(configuration["RabbitMQ:Port"] ?? "5672"),
-                DispatchConsumersAsync = true // Kích hoạt xử lý bất đồng bộ (Async) cho Consumer
+                DispatchConsumersAsync = true
             };
 
             _connection = factory.CreateConnection();
             _channel = _connection.CreateModel();
 
-            // Đảm bảo Queue luôn tồn tại
             _channel.QueueDeclare(queue: _queueName, durable: true, exclusive: false, autoDelete: false, arguments: null);
-            // Cấu hình PrefetchCount = 1 để chia đều tải nếu chạy nhiều cụm IIS (Fair Dispatch)
             _channel.BasicQos(prefetchSize: 0, prefetchCount: 1, global: false);
         }
 
@@ -54,17 +51,15 @@ namespace CommonLibs.Services
 
                     if (message != null)
                     {
-                        // Gọi hàm xử lý logic - Hàm này sẽ do Service con tự viết
                         bool isSuccess = await ProcessMessageAsync(message);
 
                         if (isSuccess)
                         {
-                            _channel.BasicAck(ea.DeliveryTag, false); // Xác nhận thành công, xóa tin khỏi hàng đợi
+                            _channel.BasicAck(ea.DeliveryTag, false);
                             return;
                         }
                     }
 
-                    // Nếu xử lý lỗi, đẩy lại vào hàng đợi để xử lý lại (hoặc cho vào Dead Letter Queue tùy bạn)
                     _channel.BasicNack(ea.DeliveryTag, false, requeue: true);
                 }
                 catch

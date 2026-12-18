@@ -11,14 +11,10 @@ namespace Site.Domain.Entities
 {
     public class RoleFunction : BaseEntity
     {
-        // --- Properties ---
         public string RoleId { get; private set; } = null!;
         public string FunctionId { get; private set; } = null!;
-        // SiteId (denormalize từ tbl_Roles) - cột đã tồn tại trên tbl_Role_Function từ
-        // 05_add_siteid_to_role_tables.sql nhưng trước đây chưa được map vào entity này.
         public string SiteId { get; private set; } = null!;
 
-        // --- Constructors ---
         protected RoleFunction()
         {
         }
@@ -46,7 +42,6 @@ namespace Site.Domain.Entities
                 ?? throw new AppException("SiteId is required"));
         }
 
-        // --- Guard Methods / Setters ---
         public void SetAutoId(long autoId)
         {
             if (autoId <= 0)

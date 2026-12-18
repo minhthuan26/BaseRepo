@@ -135,7 +135,6 @@ namespace CommonLibs.Utils
             if (headerRow == null)
                 return Task.FromResult(new List<T>());
 
-            // Header trong Excel
             var excelHeaders = headerRow.CellsUsed()
                 .Select((c, i) => new
                 {
@@ -144,12 +143,10 @@ namespace CommonLibs.Utils
                 })
                 .ToList();
 
-            // Property của DTO
             var properties = typeof(T)
                 .GetProperties(BindingFlags.Public | BindingFlags.Instance)
                 .ToDictionary(p => p.Name, StringComparer.OrdinalIgnoreCase);
 
-            // Lấy HeaderMappings nếu DTO kế thừa BaseInputDTO
             Dictionary<string, string>? headerMappings = null;
 
             if (Activator.CreateInstance<T>() is BaseInputDTO dto)
@@ -281,7 +278,6 @@ namespace CommonLibs.Utils
             {
                 var absolutePath = Path.Combine(Directory.GetCurrentDirectory(), filename);
 
-                // Ensure target directory exists
                 var directory = Path.GetDirectoryName(absolutePath);
                 if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
                 {
@@ -332,8 +328,6 @@ namespace CommonLibs.Utils
                     throw new AppException("XML file not found.", HttpStatusCode.NotFound);
                 }
 
-                // XmlSerializer does not have native async stream reading methods, 
-                // so we read the text asynchronously first.
                 string xmlContent = await File.ReadAllTextAsync(absolutePath);
 
                 using var reader = new StringReader(xmlContent);

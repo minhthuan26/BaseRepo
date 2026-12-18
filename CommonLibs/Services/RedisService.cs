@@ -54,7 +54,6 @@ namespace CommonLibs.Services
             return await _database.KeyExistsAsync(key);
         }
 
-        // --- Các hàm nâng cao ---
 
         public async Task<long> IncrementAsync(string key, long value = 1)
         {

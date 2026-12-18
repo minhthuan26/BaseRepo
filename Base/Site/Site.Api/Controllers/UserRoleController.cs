@@ -29,8 +29,6 @@ namespace Site.Api.Controllers
         [RequireFunction("CreateUserRole")]
         public async Task<IActionResult> CreateUserRole([FromBody] UserRoleInputDTO data)
         {
-            // Chỉ được gán Role thuộc đúng Site của người gọi - chặn Site A (dù có quyền Function
-            // CreateUserRole) gán quyền dùng RoleId của Site B nếu tình cờ biết được RoleId đó.
             data.SiteId = CurrentSiteId;
             CreateUserRoleCommand command = new()
             {
@@ -53,9 +51,6 @@ namespace Site.Api.Controllers
             {
                 UserId = userId,
                 RoleId = roleId,
-                // Luôn tra theo đúng Site của người gọi (claim "site_id") - trước đây thiếu SiteId hoàn toàn,
-                // khiến việc resolve "Site của Role" bên Repository chỉ dựa vào RoleId một mình bị ambiguous
-                // (không xác định) kể từ khi RoleId được phép trùng giữa 2 Site.
                 SiteId = CurrentSiteId
             };
             var result = await _mediator.Send(query);
@@ -74,8 +69,6 @@ namespace Site.Api.Controllers
             GetRolesByUserQuery query = new GetRolesByUserQuery()
             {
                 UserId = userId,
-                // Luôn lấy theo Site của chính người gọi (claim "site_id") - không cho client tự chọn Site khác
-                // để dò Role của User ở Site khác qua endpoint tiện ích này.
                 SiteId = CurrentSiteId
             };
             var result = await _mediator.Send(query);
@@ -91,9 +84,6 @@ namespace Site.Api.Controllers
         [HttpGet("")]
         public async Task<IActionResult> GetAllUserRoles([FromQuery] UserRoleFilterDTO filter)
         {
-            // Ghi đè SiteId bằng claim của người gọi - không cho client tự truyền SiteId khác qua query string để
-            // liệt kê User-Role của Site khác (trước đây filter này hoàn toàn không lọc theo Site, trả chéo toàn
-            // bộ dữ liệu mọi Site cho bất kỳ user đã đăng nhập nào).
             filter.SiteId = CurrentSiteId;
             GetAllUserRolesQuery query = new GetAllUserRolesQuery()
             {
@@ -114,7 +104,6 @@ namespace Site.Api.Controllers
         {
             ExportUserRolesQuery query = new()
             {
-                // Không cho export chéo Site - luôn export đúng Site của người gọi.
                 SiteId = CurrentSiteId
             };
             var result = await _mediator.Send(query);
@@ -133,7 +122,6 @@ namespace Site.Api.Controllers
         {
             data.UserId = userId;
             data.RoleId = roleId;
-            // Chỉ được xoá UserRole thuộc đúng Site của người gọi - RoleId không còn unique toàn cục.
             data.SiteId = CurrentSiteId;
             DeleteUserRoleCommand command = new()
             {
@@ -164,7 +152,6 @@ namespace Site.Api.Controllers
             {
                 Data = stream,
                 FileName = file.FileName,
-                // Chặn import chéo Site - chỉ cho phép các dòng UserId/RoleId thuộc đúng Site của người gọi.
                 SiteId = CurrentSiteId
             };
             var result = await _mediator.Send(command);

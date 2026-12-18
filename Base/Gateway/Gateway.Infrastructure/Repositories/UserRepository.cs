@@ -49,7 +49,6 @@ namespace Gateway.Infrastructure.Repositories
         {
             try
             {
-                // Kiểm tra input
                 if (input == null)
                 {
                     throw new AppException($"[{_errorPrefix}CreateUser-01] Input is null.", HttpStatusCode.BadRequest);
@@ -70,9 +69,6 @@ namespace Gateway.Infrastructure.Repositories
                 {
                     throw new AppException($"[{_errorPrefix}CreateUser-07] SiteId is required.", HttpStatusCode.BadRequest);
                 }
-                // UserId chỉ unique TRONG PHẠM VI 1 SITE (không còn unique toàn cục) - check trùng phải lọc theo
-                // đúng SiteId đang tạo, nếu không User ở Site B sẽ bị chặn nhầm "already exists" chỉ vì Site A
-                // tình cờ có cùng UserId (đúng kịch bản test cách ly 2 Site).
                 if (await CheckUserExists(input.UserId, input.SiteId, cancellationToken))
                 {
                     throw new AppException($"[{_errorPrefix}CreateUser-05] User with UserId '{input.UserId}' already exists in Site '{input.SiteId}'.", HttpStatusCode.Conflict);
@@ -128,8 +124,6 @@ namespace Gateway.Infrastructure.Repositories
                 }
                 if (input.IsSoftDelete)
                 {
-                    // Lọc thêm SiteId - UserId không còn unique toàn cục, thiếu điều kiện này có thể xoá nhầm
-                    // User trùng UserId ở Site khác.
                     int rowsAffected = await _dbContext.ExecuteAsync(@"
                         Update tbl_Users
                         Set Status = -1,
@@ -353,8 +347,6 @@ namespace Gateway.Infrastructure.Repositories
                 {
                     user.Password = EncryptionUtils.EncryptData(user.Password, _options.ApplicationName, _options.ApplicationId);
                 }
-                // Toàn bộ batch import luôn thuộc đúng Site của người gọi - không đọc/tin theo SiteId trong file
-                // CSV (nếu người dùng có nhét cột đó vào cũng bị bỏ qua) để chặn import chéo Site.
                 user.SiteId = siteId;
             }
 
@@ -380,10 +372,6 @@ namespace Gateway.Infrastructure.Repositories
                     "#TempUsers",
                     cancellationToken: cancellationToken);
 
-                // ON T.UserId = S.UserId AND T.SiteId = S.SiteId (KHÔNG chỉ UserId) - UserId không còn unique
-                // toàn cục, nếu chỉ so khớp UserId thì 1 dòng CSV của Site A có thể vô tình MERGE trúng bản ghi
-                // của 1 User trùng UserId ở Site B đã tồn tại từ trước và GHI ĐÈ dữ liệu (mật khẩu, email...) của
-                // User đó - đây là lỗi ghi đè chéo Site nghiêm trọng hơn cả đọc nhầm.
                 await _dbContext.ExecuteAsync(@"
                     MERGE tbl_Users AS T
                     USING #TempUsers AS S
@@ -475,8 +463,6 @@ namespace Gateway.Infrastructure.Repositories
 
                 input.SetAuditInfo(_auditContext.UserName, _auditContext.DeviceId, _auditContext.DeviceName);
 
-                // Lọc thêm SiteId ở WHERE - UserId không còn unique toàn cục, thiếu điều kiện này có thể sửa
-                // nhầm/ghi đè User trùng UserId ở Site khác.
                 string updateQuery = @"
                         Update tbl_Users
                         Set UserName = @UserName,
@@ -541,8 +527,6 @@ namespace Gateway.Infrastructure.Repositories
                 if (string.IsNullOrWhiteSpace(input.SiteId))
                     throw new AppException($"[{_errorPrefix}ChangePassword-10] SiteId is required.", HttpStatusCode.BadRequest);
 
-                // Lọc thêm SiteId - UserId không còn unique toàn cục, thiếu điều kiện này có thể đổi nhầm mật
-                // khẩu của User trùng UserId ở Site khác.
                 var user = await _dbContext.QueryFirstOrDefaultAsync<User>(
                     @"Select * From tbl_Users Where UserId = @UserId And SiteId = @SiteId",
                     new { UserId = input.UserId, SiteId = input.SiteId },

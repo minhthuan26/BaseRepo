@@ -130,7 +130,6 @@ public sealed class DatabaseMigrationRunner
         }
         catch (SqlException ex) when (ex.Number == 1801)
         {
-            // 1801: Database already exists (service khác cùng dùng DB này vừa tạo xong)
             _logger.LogInformation("Database '{DatabaseName}' already exists (concurrent creation ignored).", databaseName);
         }
         catch (SqlException ex) when (ex.Number is 262 or 229 or 230 or 297 or 916 or 15247)

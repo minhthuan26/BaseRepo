@@ -47,7 +47,6 @@ namespace CommonLibs.Logging
 
         public static void AddSharedSerilog(this WebApplicationBuilder builder)
         {
-            //builder.Services.Configure<LoggingOptions>(builder.Configuration.GetSection("Logging"));
 
             Log.Logger = new LoggerConfiguration()
                 .ReadFrom.Configuration(builder.Configuration)
@@ -61,10 +60,8 @@ namespace CommonLibs.Logging
 
         public static void UseSharedSerilogRequestLogging(this WebApplication app, Action<LoggingOptions>? configure = null)
         {
-            // Lấy cấu hình đã đăng ký từ DI qua IOptions
             var options = app.Services.GetRequiredService<IOptions<LoggingOptions>>().Value;
 
-            // 1. Middleware tự viết để xử lý CorrelationId, Request/Response Body và Structured Log chi tiết
             app.Use(async (context, next) =>
             {
                 if (ShouldSkipLogging(context.Request.Path))
@@ -79,14 +76,12 @@ namespace CommonLibs.Logging
                     correlationId = Guid.NewGuid().ToString();
                 }
 
-                // Trả về CorrelationId trong Header của Response để Client tiện tra cứu khi cần
                 if (!context.Response.Headers.ContainsKey(CorrelationIdHeaderKey))
                 {
                     context.Response.Headers[CorrelationIdHeaderKey] = correlationId;
                 }
                 #endregion
 
-                // Đẩy các thuộc tính ngữ cảnh vào Scope Log để các hàm Log.Information/Warning thông thường trong Controller cũng bắt được
                 using (LogContext.PushProperty("CorrelationId", correlationId.ToString()))
                 using (LogContext.PushProperty("TraceId", Activity.Current?.TraceId.ToString() ?? context.TraceIdentifier))
                 using (LogContext.PushProperty("SpanId", Activity.Current?.SpanId.ToString()))
@@ -95,10 +90,8 @@ namespace CommonLibs.Logging
                     Dictionary<string, string> requestHeaders = new();
                     var disableBodyLogging = SensitiveDataMasker.IsBodyLoggingDisabled(context.Request.Path);
 
-                    // Sao lưu lại luồng Response gốc của hệ thống
                     var originalResponseBody = context.Response.Body;
 
-                    // Khởi tạo một MemoryStream tạm thời để hứng dữ liệu Response xuất ra
                     await using var responseBodyStream = new MemoryStream();
                     context.Response.Body = responseBodyStream;
 
@@ -129,7 +122,7 @@ namespace CommonLibs.Logging
                                     {
                                         if (context.Request.Body.CanSeek)
                                         {
-                                            context.Request.Body.Position = 0; // Reset lại đầu Stream cho các service phía sau đọc tiếp
+                                            context.Request.Body.Position = 0;
                                         }
                                     }
                                     requestBody = SensitiveDataMasker.MaskBody(requestBody, context.Request.ContentType);
@@ -142,17 +135,14 @@ namespace CommonLibs.Logging
                             }
                             catch (Exception ex)
                             {
-                                // Lỗi khi đọc/che request body không được làm hỏng request chính
                                 requestBody = SensitiveDataMasker.BodyNotLogged;
                                 SelfLog.WriteLine($"[Serilog Extension Error] Không thể đọc Request Body: {ex.Message}");
                             }
                         }
                         #endregion
 
-                        // Tiếp tục luân chuyển Request đến các Middleware tiếp theo (YARP Gateway, Controller, v.v.)
                         await next();
 
-                        // Xác định trạng thái của Response sau khi các tầng xử lý xong
                         var isSuccess = context.Response.StatusCode < 400;
                         var shouldLog = (isSuccess && options.LogSuccessResponse) || (!isSuccess && options.LogFailedResponse);
 
@@ -180,7 +170,7 @@ namespace CommonLibs.Logging
                                             {
                                                 responseBody = await responseReader.ReadToEndAsync();
                                             }
-                                            context.Response.Body.Seek(0, SeekOrigin.Begin); // Trả lại vị trí đầu để copy về luồng gốc
+                                            context.Response.Body.Seek(0, SeekOrigin.Begin);
                                             responseBody = SensitiveDataMasker.MaskBody(responseBody, context.Response.ContentType);
                                             responseBody = SensitiveDataMasker.TrimBody(responseBody, options.MaxBodyLength);
                                         }
@@ -192,7 +182,6 @@ namespace CommonLibs.Logging
                                 }
                                 catch (Exception ex)
                                 {
-                                    // Ghi nhận log lỗi nội bộ nếu không thể dịch chuyển con trỏ Stream, không làm crash luồng chính
                                     SelfLog.WriteLine($"[Serilog Extension Error] Không thể đọc Response Body: {ex.Message}");
                                 }
                             }
@@ -219,34 +208,28 @@ namespace CommonLibs.Logging
                             #endregion
                         }
 
-                        // Sao chép toàn bộ dữ liệu từ Stream tạm thời về Stream gốc trả cho Client nhận dữ liệu
                         responseBodyStream.Seek(0, SeekOrigin.Begin);
                         await responseBodyStream.CopyToAsync(originalResponseBody);
                     }
                     catch (Exception ex)
                     {
-                        // Trình bẫy lỗi tối cao phòng trường hợp hệ thống sập hoàn toàn
                         Log.ForContext("RequestMethod", context.Request.Method)
                            .ForContext("RequestPath", context.Request.Path.ToString())
                            .ForContext("RequestHeaders", requestHeaders, true)
-                           //.ForContext("ErrorMessage", ex.Message)
                            .Error(ex, "HTTP Request Fatal Error");
                         throw;
                     }
                     finally
                     {
-                        // Hoàn trả lại Stream gốc cho Context để tránh rò rỉ bộ nhớ hệ thống
                         context.Response.Body = originalResponseBody;
                     }
                 }
             });
 
-            // 2. Kích hoạt tính năng ghi nhận tóm tắt dòng đơn của Serilog, nạp thêm CorrelationId vào Context chuẩn của Serilog
             app.UseSerilogRequestLogging(serilogOptions =>
             {
                 serilogOptions.MessageTemplate = "HTTP {RequestMethod} {RequestPath} responded {StatusCode} in {Elapsed:0.0000}ms";
 
-                // Kỹ thuật đồng bộ hóa ngữ cảnh (Enrichment)
                 serilogOptions.EnrichDiagnosticContext = (diagnosticContext, httpContext) =>
                 {
                     if (httpContext.Response.Headers.TryGetValue(CorrelationIdHeaderKey, out var correlationIdValue))
@@ -256,7 +239,6 @@ namespace CommonLibs.Logging
                 };
             });
 
-            // 3. Đăng ký giải phóng bộ nhớ đệm an toàn khi ứng dụng nhận tín hiệu Shutdown tắt máy
             var lifetime = app.Services.GetRequiredService<IHostApplicationLifetime>();
             lifetime.ApplicationStopped.Register(Log.CloseAndFlush);
         }

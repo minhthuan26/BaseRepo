@@ -11,14 +11,10 @@ namespace Site.Domain.Entities
 {
     public class UserRole : BaseEntity
     {
-        // --- Properties ---
         public string RoleId { get; private set; } = null!;
         public string UserId { get; private set; } = null!;
-        // SiteId (denormalize từ tbl_Roles) - cột đã tồn tại trên tbl_User_Role từ
-        // 05_add_siteid_to_role_tables.sql nhưng trước đây chưa được map vào entity này.
         public string SiteId { get; private set; } = null!;
 
-        // --- Constructors ---
         protected UserRole()
         {
         }
@@ -41,7 +37,6 @@ namespace Site.Domain.Entities
             SetSiteId(row.Field<string>("SiteId") ?? throw new AppException("SiteId is required"));
         }
 
-        // --- Guard Methods / Setters ---
         public void SetAutoId(long autoId)
         {
             if (autoId <= 0)

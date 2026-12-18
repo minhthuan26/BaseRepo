@@ -1,8 +1,5 @@
 namespace CommonLibs.Logging
 {
-    // Dùng chung cho mọi nơi log HTTP headers (SerilogExtension, Log4netExtension, GlobalExceptionMiddleware)
-    // để đảm bảo Authorization/Cookie/... luôn được mask nhất quán, tránh trường hợp thêm 1 nơi log headers
-    // mới mà quên mask.
     public static class SensitiveHeaderMasker
     {
         private static readonly string[] SensitiveHeaders =

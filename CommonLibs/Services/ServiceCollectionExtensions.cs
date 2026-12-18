@@ -76,25 +76,18 @@ namespace CommonLibs.Services
 
         public static IServiceCollection AddCommonServices<TDbContext>(this IServiceCollection services, IConfiguration configuration, string assembly) where TDbContext : DbContext
         {
-            // Bắt buộc phải có để HttpContextAccessor hoạt động
             services.AddHttpContextAccessor();
 
-            // Đăng ký HttpServiceHttpClient dạng Transient hoặc Scoped
             services.AddHttpClient<HttpServiceHttpClient>();
 
-            // Đăng ký GrpcClientHelper
             services.AddSingleton<GrpcClientHelper>();
 
-            // Đăng ký AuditContext để thu thập thông tin ngữ cảnh cho các Repository
             services.AddScoped<IAuditContext, AuditContext>();
 
-            // Đọc cấu hình ApplicationOptions từ appsettings.json và bind vào lớp ApplicationOptions
             var appOptions = LoadOptions(configuration);
 
-            // Đăng ký AppOptions để có thể inject vào các lớp khác
             services.AddSingleton<IOptions<AppOptions>>(Microsoft.Extensions.Options.Options.Create(appOptions));
 
-            // Đăng ký JwtService để tạo và xác thực JWT Token
             services.AddScoped<IJwtTokenService>(sp =>
             {
                 var httpContextAccessor = sp.GetRequiredService<IHttpContextAccessor>();
@@ -106,18 +99,14 @@ namespace CommonLibs.Services
             if (!string.IsNullOrEmpty(appOptions.RedisConnectionString))
             {
                 RedisHelper.Initialize(appOptions.RedisConnectionString, appOptions.ApplicationId);
-                // Đăng ký IConnectionMultiplexer (Bắt buộc là Singleton)
-                // Dùng Lazy để tránh block luồng khởi động của ứng dụng nếu Redis tạm thời chưa up
                 services.AddSingleton<IConnectionMultiplexer>(sp =>
                     ConnectionMultiplexer.Connect(appOptions.RedisConnectionString));
 
-                // Đăng ký IRedisService 
                 services.AddSingleton<IRedisService, RedisService>();
             }
 
             if (!string.IsNullOrEmpty(appOptions.RabbitMqConnectionString))
             {
-                // Đăng ký dịch vụ phát tin nhắn RABBITMQ dạng SINGLETON độc nhất
                 services.AddSingleton<IRabbitMQService>(sp =>
                 {
                     return new RabbitMQService(appOptions.RabbitMqConnectionString);
@@ -125,18 +114,15 @@ namespace CommonLibs.Services
                 AddServiceDiscovery(services);
             }
 
-            // Đăng ký MediatR và AutoMapper, tự động quét các lớp Handler và Profile trong assembly 
             var applicationAssembly = Assembly.Load(assembly);
             services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(applicationAssembly));
             services.AddAutoMapper(cfg => { }, applicationAssembly);
 
-            // Sử dụng hàm giải quyết ConnectionString và DbContext chung từ CommonLibs
             services.AddSingleton<ISqlConnectionFactory, SqlConnectionFactory>();
             using var loggerFactory = LoggerFactory.Create(loggingBuilder => loggingBuilder.AddConsole());
             var tempLogger = loggerFactory.CreateLogger<SqlConnectionFactory>();
             var temporaryFactory = new SqlConnectionFactory(configuration, tempLogger);
             string resolvedConnectionString = temporaryFactory.GetConnectionString();
-            // Gọi hàm rút gọn từ CommonLibs
             services.AddSharedDbContext<TDbContext>(resolvedConnectionString);
 
             return services;
@@ -147,7 +133,6 @@ namespace CommonLibs.Services
         /// </summary>
         public static IServiceCollection AddServiceDiscovery(this IServiceCollection services)
         {
-            // Đăng ký IHostedService chạy ngầm cùng ứng dụng
             services.AddHostedService<ServiceDiscoveryHostedService>();
             return services;
         }
@@ -158,7 +143,6 @@ namespace CommonLibs.Services
         /// <param name="sectionName">Tên key cấu hình trong appsettings.json (Mặc định là "WindowsServiceDependencies")</param>
         public static IServiceCollection AddEnsureServiceRunning(this IServiceCollection services, string sectionName = "WindowsServiceDependencies")
         {
-            // Khởi tạo Hosted Service sử dụng Factory để truyền được tham số vào Constructor
             services.AddHostedService<EnsureServiceRun>(provider =>
             {
                 var configuration = provider.GetRequiredService<IConfiguration>();

@@ -18,10 +18,8 @@ namespace CommonLibs.Logging
     {
         private const string CorrelationIdHeaderKey = "X-Correlation-ID";
 
-        // Logger gốc dùng để in ra Console (dành cho Dev đọc)
         private static readonly ILog _logger = LogManager.GetLogger(typeof(Log4netExtension));
 
-        // Logger chuyên dụng dùng để ghi file JSON chuẩn ElasticSearch
         private static readonly ILog _elasticLogger = LogManager.GetLogger("ElasticSearchLogger");
 
         private static readonly string[] ExcludedPaths =
@@ -37,21 +35,13 @@ namespace CommonLibs.Logging
 
         public static void AddSharedLog4net(this WebApplicationBuilder builder)
         {
-            // (Lưu ý: Nếu bạn đã gọi Configure<LoggingOptions> ở DynamicLoggingExtension thì có thể comment dòng dưới này)
-            // builder.Services.Configure<LoggingOptions>(builder.Configuration.GetSection("Logging"));
 
-            // 1. Dọn dẹp các Provider log mặc định của .NET (Console gốc)
             builder.Logging.ClearProviders();
 
-            // 2. Cấp đường dẫn gốc của project cho Log4net (Phục vụ cấu hình ghi File)
             log4net.GlobalContext.Properties["LogRootPath"] = builder.Environment.ContentRootPath;
 
-            // 3. Tích hợp log4net vào ILogger của .NET
             builder.Logging.AddLog4Net("log4net.config");
 
-            // 4. Khởi tạo cấu hình cho các đối tượng tĩnh của log4net
-            //var logRepository = LogManager.GetRepository(Assembly.GetEntryAssembly());
-            //XmlConfigurator.Configure(logRepository, new FileInfo("log4net.config"));
         }
 
         public static void UseSharedLog4netRequestLogging(this WebApplication app, Action<LoggingOptions>? configure = null)
@@ -132,7 +122,6 @@ namespace CommonLibs.Logging
                         }
                         catch (Exception ex)
                         {
-                            // Lỗi khi đọc/che request body không được làm hỏng request chính
                             requestBody = SensitiveDataMasker.BodyNotLogged;
                             _logger.Warn($"[Log4net Extension Error] Không thể đọc Request Body: {ex.Message}");
                         }
@@ -190,7 +179,6 @@ namespace CommonLibs.Logging
                         var serilogLevel = isSuccess ? "Information" : "Warning";
                         var serilogMessage = isSuccess ? "HTTP Request Completed" : "HTTP Request Failed";
 
-                        // 1. Tạo đối tượng lồng nhau giống hệt ExpressionTemplate của Serilog
                         var logPayload = new Dictionary<string, object>
                         {
                             ["@t"] = DateTime.UtcNow.ToString("O"),
@@ -216,21 +204,18 @@ namespace CommonLibs.Logging
                             }
                         };
 
-                        // 2. Chuyển thành JSON (Bỏ qua các trường null để tối ưu dung lượng)
                         var jsonOptions = new JsonSerializerOptions
                         {
                             DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
                         };
                         var jsonMessage = JsonSerializer.Serialize(logPayload, jsonOptions);
 
-                        // 3. In Log rút gọn ra Console
                         var summaryMessage = $"HTTP {context.Request.Method} {context.Request.Path} responded {context.Response.StatusCode} in {stopwatch.Elapsed.TotalMilliseconds:0.0000}ms";
                         if (isSuccess)
                             _logger.Info(summaryMessage);
                         else
                             _logger.Warn(summaryMessage);
 
-                        // 4. Đẩy chuỗi JSON nguyên vẹn vào File cho ElasticSearch
                         if (isSuccess)
                             _elasticLogger.Info(jsonMessage);
                         else
@@ -251,7 +236,6 @@ namespace CommonLibs.Logging
                 {
                     context.Response.Body = originalResponseBody;
 
-                    // Dọn dẹp biến LogicalThreadContext để tránh rò rỉ bộ nhớ
                     LogicalThreadContext.Properties.Remove("CorrelationId");
                     LogicalThreadContext.Properties.Remove("TraceId");
                     LogicalThreadContext.Properties.Remove("SpanId");

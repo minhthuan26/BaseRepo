@@ -94,19 +94,16 @@ namespace CommonLibs.Services
         {
             try
             {
-                // Kiểm tra header và lấy Authorization
                 var httpContext = _httpContext.HttpContext ?? throw new AppException($"[{_errorPrefix}RenewToken-01] Http context is unavailable.", HttpStatusCode.Unauthorized);
                 if (!httpContext.Request.Headers.TryGetValue("Authorization", out var authHeader))
                 {
                     throw new AppException($"[{_errorPrefix}RenewToken-02] Authorization header is missing.", HttpStatusCode.Unauthorized);
                 }
-                // Kiểm tra Bearer token hợp lệ
                 var authorization = authHeader.ToString();
                 if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
                 {
                     throw new AppException($"[{_errorPrefix}RenewToken-03] Invalid authorization scheme.", HttpStatusCode.Unauthorized);
                 }
-                // Tách Bearer và kiểm tra hợp lệ
                 var accessToken = authorization["Bearer ".Length..].Trim();
                 if (string.IsNullOrWhiteSpace(accessToken))
                 {

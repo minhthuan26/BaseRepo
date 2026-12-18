@@ -62,8 +62,6 @@ namespace Site.Infrastructure.Repositories
                 {
                     throw new AppException($"[{_errorPrefix}CreateRole-04] SiteId is required.", HttpStatusCode.BadRequest);
                 }
-                // Check trùng phải lọc theo SiteId - kể từ 08_fix_roleid_unique_scope.sql, RoleId chỉ unique
-                // TRONG PHẠM VI 1 SITE (không còn unique toàn cục), 2 Site khác nhau được phép có cùng RoleId.
                 if (await CheckRoleExists(input.RoleId, input.SiteId, cancellationToken))
                 {
                     throw new AppException($"[{_errorPrefix}CreateRole-05] Role with RoleId '{input.RoleId}' already exists in Site '{input.SiteId}'.", HttpStatusCode.Conflict);
@@ -120,8 +118,6 @@ namespace Site.Infrastructure.Repositories
 
                 input.SetAuditInfo(_auditContext.UserName, _auditContext.DeviceId, _auditContext.DeviceName);
 
-                // Lọc thêm SiteId ở WHERE - RoleId không còn unique toàn cục, thiếu điều kiện này có thể sửa
-                // nhầm Role trùng RoleId ở Site khác.
                 int rowsAffected = await _dbContext.ExecuteAsync(@"
                         Update tbl_Roles
                         Set RoleName = @RoleName,
@@ -148,7 +144,6 @@ namespace Site.Infrastructure.Repositories
                     throw new AppException($"[{_errorPrefix}UpdateRole-04] Failed to update role.", HttpStatusCode.InternalServerError);
                 }
 
-                // RoleName/Status vừa đổi -> xoá cache Redis của mọi user đang có Role này.
                 await InvalidateUsersCacheByRole(input.RoleId, input.SiteId, cancellationToken);
 
                 return _mapper.Map<RoleOutputDTO>(input);
@@ -331,8 +326,6 @@ namespace Site.Infrastructure.Repositories
             if (!roles.Any())
                 return new();
 
-            // Toàn bộ batch import luôn thuộc đúng Site của người gọi - không đọc/tin theo SiteId trong file CSV
-            // để chặn import chéo Site (RoleId không còn unique toàn cục kể từ 08_fix_roleid_unique_scope.sql).
             foreach (var role in roles)
             {
                 role.SiteId = siteId;
@@ -355,9 +348,6 @@ namespace Site.Infrastructure.Repositories
                     "#TempRoles",
                     cancellationToken: cancellationToken);
 
-                // ON T.RoleId = S.RoleId AND T.SiteId = S.SiteId (KHÔNG chỉ RoleId) - RoleId không còn unique
-                // toàn cục, nếu chỉ so khớp RoleId thì 1 dòng CSV của Site A có thể MERGE trúng và GHI ĐÈ Role
-                // trùng RoleId đã tồn tại từ trước ở Site B.
                 await _dbContext.ExecuteAsync(@"
                     MERGE tbl_Roles AS T
                     USING #TempRoles AS S
@@ -404,7 +394,6 @@ namespace Site.Infrastructure.Repositories
                 },
                     cancellationToken: cancellationToken);
 
-                // RoleName/Status của mọi Role trong batch có thể vừa đổi -> xoá cache Redis của user liên quan.
                 foreach (var roleId in roles.Select(r => r.RoleId).Distinct())
                 {
                     await InvalidateUsersCacheByRole(roleId, siteId, cancellationToken);
@@ -473,13 +462,6 @@ namespace Site.Infrastructure.Repositories
         /// </summary>
         private async Task InvalidateUsersCacheByRole(string roleId, string siteId, CancellationToken cancellationToken)
         {
-            // Khoá cache Redis dùng AutoId (không phải UserId - UserId không còn unique toàn cục kể từ khi
-            // Login()/AuthorizationMiddleware đổi sang AutoId). Join sang tbl_Users theo đúng (UserId, SiteId) của
-            // từng dòng tbl_User_Role để lấy đúng AutoId, tránh xoá nhầm cache của User trùng UserId ở Site khác.
-            //
-            // Bắt buộc lọc thêm ur.SiteId = @SiteId - RoleId không còn unique toàn cục kể từ
-            // 08_fix_roleid_unique_scope.sql, thiếu điều kiện này sẽ vô tình xoá luôn cache của User ở Site KHÁC
-            // chỉ vì Role của Site đó tình cờ trùng RoleId với Role vừa sửa/xoá ở Site hiện tại.
             var autoIds = await _dbContext.QueryAsync<long>(@"
                 Select Distinct u.AutoId
                 From tbl_User_Role ur

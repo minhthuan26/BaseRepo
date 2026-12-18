@@ -11,7 +11,6 @@ namespace Site.Domain.Entities
 {
     public class Site : BaseEntity
     {
-        // --- Properties ---
         public string SiteId { get; private set; } = null!;
         public string SiteName { get; private set; } = null!;
         public byte[]? SiteLogo { get; private set; }
@@ -22,7 +21,6 @@ namespace Site.Domain.Entities
         public string? Representative { get; private set; }
         public string? RepresentativeIdNumber { get; private set; }
 
-        // --- Constructors ---
         protected Site()
         {
         }
@@ -50,7 +48,6 @@ namespace Site.Domain.Entities
             SetRepresentativeIdNumber(row.Field<string?>("RepresentativeIdNumber"));
         }
 
-        // --- Guard Methods / Setters ---
         public void SetAutoId(long autoId)
         {
             if (autoId <= 0)

@@ -39,7 +39,6 @@ namespace CommonLibs.Services
                 return;
             }
 
-            // Đọc danh sách cấu hình từ mục "WindowsServiceDependencies" trong appsettings.json
             var servicesToCheck = _configuration.GetSection(_sectionName).Get<List<string>>();
 
             if (servicesToCheck == null || servicesToCheck.Count == 0)
@@ -77,7 +76,6 @@ namespace CommonLibs.Services
                 case WindowsServiceStatus.Stopped:
                     _logger.LogWarning($"Dịch vụ [{serviceName}] đang dừng. Tiến hành kích hoạt...");
 
-                    // Sử dụng luôn Helper đã viết trước đó, truyền timeout mặc định 30 giây
                     bool isSuccess = await WindowsServiceHelper.StartServiceAsync(serviceName, 30, cancellationToken);
 
                     if (isSuccess)

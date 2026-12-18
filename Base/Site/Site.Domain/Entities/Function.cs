@@ -7,12 +7,10 @@ namespace Site.Domain.Entities
 {
     public class Function : BaseEntity
     {
-        // --- Properties ---
         public string FunctionId { get; private set; } = null!;
         public string FunctionName { get; private set; } = null!;
         public string ScreenId { get; private set; } = null!;
 
-        // --- Constructors ---
         protected Function()
         {
         }
@@ -35,7 +33,6 @@ namespace Site.Domain.Entities
             SetScreenId(row.Field<string>("ScreenId") ?? throw new AppException("ScreenId is required"));
         }
 
-        // --- Guard Methods / Setters ---
         public void SetAutoId(long autoId)
         {
             if (autoId <= 0)

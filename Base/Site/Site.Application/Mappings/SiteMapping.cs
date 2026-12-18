@@ -13,7 +13,6 @@ namespace Site.Application.Mappings
     {
         public SiteMapping()
         {
-            // Function
             CreateMap<FunctionInputDTO, FunctionOutputDTO>()
                 .ForMember(x => x.Status,
                     opt => opt.MapFrom(src => src.Status.ToString()));
@@ -21,7 +20,6 @@ namespace Site.Application.Mappings
                 .ForMember(x => x.Status,
                     opt => opt.MapFrom(src => src.Status.ToString()));
 
-            // Module
             CreateMap<ModuleInputDTO, ModuleOutputDTO>()
                 .ForMember(x => x.Status,
                     opt => opt.MapFrom(src => src.Status.ToString()));
@@ -29,7 +27,6 @@ namespace Site.Application.Mappings
                 .ForMember(x => x.Status,
                     opt => opt.MapFrom(src => src.Status.ToString()));
 
-            // Role
             CreateMap<RoleInputDTO, RoleOutputDTO>()
                 .ForMember(x => x.Status,
                     opt => opt.MapFrom(src => src.Status.ToString()));
@@ -37,7 +34,6 @@ namespace Site.Application.Mappings
                 .ForMember(x => x.Status,
                     opt => opt.MapFrom(src => src.Status.ToString()));
 
-            // RoleFunction
             CreateMap<RoleFunctionInputDTO, RoleFunctionOutputDTO>()
                 .ForMember(x => x.Status,
                     opt => opt.MapFrom(src => src.Status.ToString()));
@@ -45,7 +41,6 @@ namespace Site.Application.Mappings
                 .ForMember(x => x.Status,
                     opt => opt.MapFrom(src => src.Status.ToString()));
 
-            // Screen
             CreateMap<ScreenInputDTO, ScreenOutputDTO>()
                 .ForMember(x => x.Status,
                     opt => opt.MapFrom(src => src.Status.ToString()));
@@ -53,7 +48,6 @@ namespace Site.Application.Mappings
                 .ForMember(x => x.Status,
                     opt => opt.MapFrom(src => src.Status.ToString()));
 
-            // Site
             CreateMap<SiteInputDTO, SiteOutputDTO>()
                 .ForMember(x => x.Status,
                     opt => opt.MapFrom(src => src.Status.ToString()));
@@ -61,7 +55,6 @@ namespace Site.Application.Mappings
                 .ForMember(x => x.Status,
                     opt => opt.MapFrom(src => src.Status.ToString()));
 
-            // UserRole
             CreateMap<UserRoleInputDTO, UserRoleOutputDTO>()
                 .ForMember(x => x.Status,
                     opt => opt.MapFrom(src => src.Status.ToString()));
@@ -69,7 +62,6 @@ namespace Site.Application.Mappings
                 .ForMember(x => x.Status,
                     opt => opt.MapFrom(src => src.Status.ToString()));
 
-            // SiteModule
             CreateMap<ProvisionSiteModuleInputDTO, SiteModuleOutputDTO>()
                 .ForMember(x => x.Status,
                     opt => opt.MapFrom(src => src.Status.ToString()));

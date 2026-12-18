@@ -61,12 +61,6 @@ namespace Site.Infrastructure.Repositories
                     throw new AppException($"[{_errorPrefix}CreateModule-05] Module with ModuleId '{input.ModuleId}' already exists.", HttpStatusCode.Conflict);
                 }
 
-                // Module là danh mục dùng chung toàn hệ thống (tbl_Modules.SiteId đã bị xoá - xem
-                // CommonLibs/BaseSQL/multi-tenant/04_globalize_module_catalog.sql), không còn SiteId khi tạo mới.
-                // Đây là API quản trị danh mục toàn cục (thêm loại Module MỚI cho cả hệ thống) - KHÔNG tự động
-                // bật Module cho Site nào cả; muốn Site nào dùng được Module này phải provision riêng qua
-                // tbl_Site_Module (xem SiteModuleController, đúng ý "provisioning là việc của đội vận hành" đã
-                // ghi trong 03_create_site_module.sql).
                 input.SetAuditInfo(_auditContext.UserName, _auditContext.DeviceId, _auditContext.DeviceName);
                 int rowsAffected = await _dbContext.ExecuteAsync(@"
                         Insert Into tbl_Modules (ModuleId, ModuleName, CreatedDate, CreatedBy, DeviceName, DeviceId)

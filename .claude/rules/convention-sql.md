@@ -29,6 +29,13 @@ paths:
 - Script chạy lại được an toàn khi có thể (`IF NOT EXISTS`, `IF OBJECT_ID(...) IS NULL`).
 - Mỗi service dùng database riêng của nó (`USE <DbName>` đầu script).
 
+## Migration tự động
+- Script migration tự động đặt trong `{Service}.Api/Migrations/` (khai `<Content Include="Migrations\**" CopyToOutputDirectory="PreserveNewest" />` trong `.csproj`).
+- Đặt tên file theo quy ước `V###__slug.sql` (3 chữ số, `slug` viết thường `snake_case` gồm `a-z0-9_`, VD: `V001__init_schema.sql`, `V002__seed_admin_account.sql`).
+- **Ngoại lệ không `USE`**: script trong `Migrations/` không được chứa `USE <DbName>` hay `CREATE DATABASE` (runner tự tạo DB và mở kết nối tới đúng DB đích).
+- **Không sửa file đã áp dụng**: `DatabaseMigrationRunner` lưu SHA-256 checksum (đã bỏ BOM, chuẩn hóa CRLF → LF) vào bảng `dbo.SchemaMigration`; sửa file đã chạy sẽ làm lệch checksum và chặn service khởi động.
+- Không viết `GO` bên trong chuỗi ký tự hoặc block comment nhiều dòng; runner tách batch theo dòng chỉ chứa `GO`.
+
 ## Truy vấn (Dapper trong Repository)
 - Luôn tham số hóa (`@Param`), không nối chuỗi từ input.
 - Phân trang bằng `OFFSET/FETCH` kèm `ORDER BY` xác định.

@@ -1,6 +1,6 @@
 # Roadmap — BaseRepo
 
-> **Cập nhật:** 2026-12-19 (N7-3 code xong) · trước đó 2026-12-18 (N7-2 code xong, duyệt spec N7-3) · trước đó 2026-12-13 (thêm N8, N11, N12) · trước đó 2026-12-05 (thêm N7) · trước đó 2026-11-16 (N4, N6 ✅) · **Phiên bản mới nhất:** v0.0.0 · **Lịch sử:** [changelog.md](changelog.md)
+> **Cập nhật:** 2026-12-19 (thêm N13 hosting config, code xong chờ verify) · trước đó 2026-12-19 (N7-3 code xong) · trước đó 2026-12-18 (N7-2 code xong, duyệt spec N7-3) · trước đó 2026-12-13 (thêm N8, N11, N12) · trước đó 2026-12-05 (thêm N7) · trước đó 2026-11-16 (N4, N6 ✅) · **Phiên bản mới nhất:** v0.0.0 · **Lịch sử:** [changelog.md](changelog.md)
 > **Ký hiệu:** ✅ xong · 🟡 làm một phần · ⬜ chưa làm · 🔑 cần credential/hạ tầng ngoài · 🏗️ subsystem lớn
 > **Quy tắc cập nhật file này:** [.claude/rules/roadmap-sync.md](../rules/roadmap-sync.md)
 
@@ -21,7 +21,7 @@ Mục lục: [1. Tiến độ](#1-tổng-quan-tiến-độ) · [2. Việc còn l
 | 2 | Site: RBAC + multi-tenant | 🟡 | M9 RequireFunction cho Site · 🔑 M11 test cách ly 2 Site |
 | 3 | AdministrativeUnit (Province/Ward) | 🟡 | M5 template import · 🔑 M13 chạy SQL + seed + test |
 | 4 | Booking: Quản lý thuê sân (SportsBooking) | 🟡 | Phase 1: 🏗️ M18 Customer, M2 Booking + chống trùng lịch, M3 RecurringGroup, M4 API Lễ tân/Admin, 🔑 M14 SQL + seed · Phase 2/3: 🔑 M17, 🏗️ M19, 🏗️ M20 |
-| 5 | CommonLibs / hạ tầng chung | 🟡 | M1 dựng xUnit · M8 vá NU1903 · 🟡 N7 migration tự động (N7-1, N7-2, N7-3 code xong chờ verify 🔑) · 🔑 M15 verify runtime |
+| 5 | CommonLibs / hạ tầng chung | 🟡 | M1 dựng xUnit · M8 vá NU1903 · 🟡 N7 migration tự động (N7-1, N7-2, N7-3 code xong chờ verify 🔑) · 🟡 N13 hosting config (code xong, chờ verify runtime) · 🔑 M15 verify runtime |
 | 6 | SystemManagement (WinForms) | 🟡 | M6 màn hình SQL · 🔑 M16 verify net10 · ⬜ N3-1, N3-2 (spec đã duyệt, chưa code), N3-3..N3-9 (phác thảo) |
 | 7 | BloodDonation: Đăng ký hiến máu | ⬜ | 🏗️ M21 khởi tạo domain (chờ BA) |
 
@@ -50,6 +50,7 @@ Mục lục: [1. Tiến độ](#1-tổng-quan-tiến-độ) · [2. Việc còn l
 | N12 | Module 5: queue `system.service.started/heartbeat/stopped` không có nơi tiêu thụ, có thể phình dần (từ khảo sát BA N11, chưa verify) | Đề xuất, chưa BA | ⬜ |
 | N9 | Module 1: `ChangePassword` lấy `userId` từ route và không kiểm người gọi; chỉ cho đổi mật khẩu của chính mình | Đề xuất khi làm BA N8, chưa BA | ⬜ |
 | N10 | Module 2: `FunctionId VARCHAR(20)` ngắn hơn `AssignRolePermissions` (21 ký tự); `UQ` của `tbl_User_Role`, `tbl_Role_Function` thiếu `SiteId` | Đề xuất khi làm BA N8, chưa BA | ⬜ |
+| N13 | Module 5 (áp dụng cho module 1, 2, 3, 4): tách cấu hình Kestrel + CORS ra `appsettings.Hosting.json` cạnh `.dll` của từng service (sửa không cần build lại). `Cors:AllowedOrigins` đọc từ file (Gateway: `http://localhost:3000`, 3 service nội bộ: rỗng = từ chối mọi origin, trước đây cho mọi origin); `Kestrel:Endpoints` tùy chọn, chỉ có tác dụng khi chạy `dotnet`/Windows Service, **trên IIS InProcess bị bỏ qua và port do IIS Binding quyết định** | Làm 2026-12-19, commit `7e53532`; build 0 Error; **chưa test runtime** (port khi chạy `dotnet`, CORS `localhost:3000` được/origin lạ bị từ chối, port theo Binding trên IIS). Không có task folder 6 file. Chưa làm: chặn theo IP máy gọi (allowlist middleware) | 🟡 |
 | N7 | Module 5 (áp dụng cho module 1, 2, 3, 4): migration database tự động khi service khởi động — mỗi service tự migrate, bảng lịch sử `SchemaMigration` (cột `Service`), file `Migrations/V###__slug.sql` idempotent, khóa `sp_getapplock`, checksum, fail-fast, seed admin/AdministrativeUnit tự chạy. Chia 3 task: N7-1 engine `CommonLibs` + Gateway → N7-2 AdministrativeUnit → N7-3 Booking + Site. Xem `.claude/docs/tasks/N7-migration-database-tu-dong/01-requirement.md` | Yêu cầu đã chốt 2026-12-05; **N7-1 🟡 code xong 2026-12-18** (engine + Gateway V001/V002: build 0 Error, test PASS theo build + đọc code, review APPROVE; **chưa chạy thật** nên chưa ✅, xem [06-handover.md](tasks/N7-1-migration-engine-gateway/06-handover.md)); **N7-2 🟡 code xong 2026-12-18** (AdministrativeUnit V001 schema + V002 seed 34 Province/3321 Ward insert-only: build 0 Error, test PASS theo build + đọc code, review APPROVE; **chưa chạy thật**, xem [06-handover.md](tasks/N7-2-migration-administrativeunit/06-handover.md)); **N7-3 🟡 code xong 2026-12-19** (Booking V001 schema 6 bảng idempotent + nối migration cho Booking và Site, Site chưa có file migration nào: build 0 Error, test PASS theo build + đọc code, review APPROVE; **chưa chạy thật**, ưu tiên verify AC4 và AC7 Gateway+Site cùng lúc, xem [06-handover.md](tasks/N7-3-migration-booking-site/06-handover.md)); không unit test (verify tay); 🔑 cần SQL Server để verify runtime. Thay thế phần lớn M13/M14 (chạy SQL tay) khi xong | 🟡 |
 | N3 | Module 6: ConfigSQL — công cụ quản trị SQL Server (nhiều kết nối đồng thời không lưu, test kết nối và thực thi trực tiếp trên nhiều đích, xem đối tượng + sinh script, backup/copy sang DB khác, gợi ý index, chẩn đoán treo/kill session/clear cache). Bao gồm M6. Chia 9 task N3-1..N3-9 (spec ở `.claude/docs/tasks/N3-*/02-coding-spec.md`: N3-1 khung+kết nối → N3-2 chạy file `.sql` (M6) → N3-3 đối tượng → N3-4 backup/copy (chỉ schema / chỉ dữ liệu / cả hai) → N3-5 index → N3-6 chẩn đoán + kill/cache → N3-7 restore → N3-8 thư viện script chẩn đoán kể cả log hệ thống → N3-9 so sánh cấu trúc giữa 2 kết nối và migration tự động: thêm cột, sửa kiểu theo nguồn, tự xử lý phụ thuộc; không so sánh dữ liệu), xem `.claude/docs/tasks/N3-configsql-quan-tri-sql-server/01-requirement.md` | Yêu cầu đã chốt 2026-11-15; spec N3-1, N3-2 chi tiết đã duyệt 2026-11-15 (chưa code), N3-3..N3-9 là bản phác thảo cần BA hoàn thiện; cần 🔑 SQL Server 2019+ để verify runtime | ⬜ |
 
@@ -95,7 +96,7 @@ _Thứ tự gợi ý, chỉ chứa việc CHƯA xong. Hướng đã chốt: **�
 
 ## 4. Cách thêm tính năng
 
-Dùng mã `N` kế tiếp (**hiện tại: N13**). Thêm dòng vào mục 2.2, tăng số `N` ở đây, đề xuất vị trí ở mục 3.
+Dùng mã `N` kế tiếp (**hiện tại: N14**). Thêm dòng vào mục 2.2, tăng số `N` ở đây, đề xuất vị trí ở mục 3.
 
 ## 5. Đã xong
 

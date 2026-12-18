@@ -183,7 +183,7 @@ CREATE TABLE [dbo].[tbl_Functions] (
     [AutoId] BIGINT IDENTITY(1,1) NOT NULL,
     [FunctionId] VARCHAR(20) NOT NULL,
     [FunctionName] NVARCHAR(255) NOT NULL,
-    [ScreenId] VARCHAR(50) NOT NULL,
+    [ScreenId] VARCHAR(20) NOT NULL,
 
     [CreatedDate] DATETIME2 NULL,
     [UpdatedDate] DATETIME2 NULL,
@@ -215,7 +215,7 @@ CREATE TABLE [dbo].[tbl_Roles] (
     [AutoId] BIGINT IDENTITY(1,1) NOT NULL,
     [RoleId] VARCHAR(20) NOT NULL,
     [RoleName] NVARCHAR(255) NOT NULL,
-    [SiteId] VARCHAR(50) NOT NULL,
+    [SiteId] VARCHAR(20) NOT NULL,
 
     [CreatedDate] DATETIME2 NULL,
     [UpdatedDate] DATETIME2 NULL,
@@ -245,9 +245,9 @@ GO
 IF OBJECT_ID(N'dbo.tbl_User_Role', N'U') IS NULL
 CREATE TABLE [dbo].[tbl_User_Role] (
     [AutoId] BIGINT IDENTITY(1,1) NOT NULL,
-    [RoleId] VARCHAR(50) NOT NULL,
+    [RoleId] VARCHAR(20) NOT NULL,
     [UserId] VARCHAR(20) NOT NULL,
-    [SiteId] VARCHAR(50) NOT NULL,
+    [SiteId] VARCHAR(20) NOT NULL,
 
     [CreatedDate] DATETIME2 NULL,
     [UpdatedDate] DATETIME2 NULL,
@@ -284,9 +284,9 @@ GO
 IF OBJECT_ID(N'dbo.tbl_Role_Function', N'U') IS NULL
 CREATE TABLE [dbo].[tbl_Role_Function] (
     [AutoId] BIGINT IDENTITY(1,1) NOT NULL,
-    [RoleId] VARCHAR(50) NOT NULL,
+    [RoleId] VARCHAR(20) NOT NULL,
     [FunctionId] VARCHAR(20) NOT NULL,
-    [SiteId] VARCHAR(50) NOT NULL,
+    [SiteId] VARCHAR(20) NOT NULL,
 
     [CreatedDate] DATETIME2 NULL,
     [UpdatedDate] DATETIME2 NULL,

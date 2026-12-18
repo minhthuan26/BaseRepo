@@ -8,6 +8,8 @@ Mỗi sprint khi đóng sẽ có một version và một git tag `sprint-<số>`
 
 ## Nhật ký chi tiết
 
+- 2026-12-18 — N7-1 (migration database tự động: engine `CommonLibs/Migrations` + áp dụng cho Gateway, V001 schema, V002 seed 38 Function): code xong (2 vòng sửa, Antigravity `gemini-4-hydrogen-medium`), build 0 Error, test PASS theo build + đọc code (không viết test theo yêu cầu), review APPROVE; giữ 🟡 vì chưa chạy thật trên SQL Server. Xem `tasks/N7-1-migration-engine-gateway/06-handover.md`. Chưa commit.
+
 - 2026-11-15 — Khởi tạo bộ workflow (init-project).
 - 2026-11-15 — N1 (ConfigEnv: env tùy chọn, SystemManagement): code xong + test tự động PASS + review APPROVE, nhưng còn chạy tay các AC cần UI/quyền Administrator nên giữ 🟡. Xem `tasks/N1-configenv-env-tuy-chinh/06-handover.md`.
 - 2026-11-15 — N1 ✅: người dùng chạy tay checklist ConfigEnv (UI + quyền Administrator) và xác nhận đạt. Code ở commit `73ca84a`.

@@ -1,6 +1,6 @@
 # N7-1 — Cơ chế migration dùng chung (CommonLibs) + áp dụng cho Gateway · Coding Spec
 
-- **Trạng thái duyệt:** ⬜ chờ duyệt
+- **Trạng thái duyệt:** ✅ đã duyệt bởi Minh Thuận ngày 2026-12-18 (qua lệnh `/task-run N7-1`; yêu cầu bổ sung: chỉ verify bằng build, không viết test)
 - **Yêu cầu gốc:** [../N7-migration-database-tu-dong/01-requirement.md](../N7-migration-database-tu-dong/01-requirement.md) (R1–R12, mục 5–6). **Task đầu tiên của N7; N7-2 và N7-3 phụ thuộc task này.**
 
 ## 1. Phạm vi
@@ -73,7 +73,7 @@ CREATE TABLE dbo.SchemaMigration (
 
 **V001 / V002 Gateway:**
 - V001: lấy `SQL/BaseSQL.sql` làm nguồn. Bỏ `USE`. Bọc mỗi `CREATE TABLE` bằng `IF OBJECT_ID(N'dbo.tbl_X', N'U') IS NULL`, mỗi index/constraint rời bằng kiểm tra `sys.indexes`/`sys.objects`. Giữ nguyên tên bảng/cột/kiểu. Nếu file có nội dung không bọc idempotent được (SP, view…) thì dùng `CREATE OR ALTER`.
-- V002: lấy `SQL/seed_admin_account.sql`; mỗi `INSERT` chỉ chạy khi chưa có (`IF NOT EXISTS` theo `UserId` của admin, cùng quan hệ role nếu có). **Không đổi** mật khẩu/giá trị seed, **không log**. Nếu file gốc đã phụ thuộc dữ liệu của V001 thì giữ thứ tự V001 → V002.
+- V002 (**sửa vòng 1, 2026-12-18**): lấy `SQL/seed_admin_account.sql` làm nguồn logic, nhưng phải **tự chứa** để chạy được trên DB trống. Giữ nguyên phần Site `MAIN`, Role `ADMIN`, danh sách 39 `FunctionId`, gán `tbl_Role_Function`, gán `tbl_User_Role` (chỉ khi user `admin` đã có). **Thêm trước phần gán quyền:** seed catalog `tbl_Modules` → `tbl_Screens` → `tbl_Functions` (insert-only, `IF NOT EXISTS` theo khóa nghiệp vụ) cho đủ 39 FunctionId, để FK `FK_tbl_Role_Function_Function` không bị vi phạm. Nhóm Function theo controller/service (đọc `[RequireFunction("...")]` trong code để biết action thuộc controller nào; đặt Module/Screen theo tên service/controller tương ứng), tôn trọng FK Module→Site, Screen→Module, Function→Screen và độ dài cột (`FunctionId` VARCHAR(20)). Hàng đã có (kể cả bị sửa tay) giữ nguyên, không ghi đè. **Vòng sửa 2:** `AssignRolePermissions` (21 ký tự) vượt `FunctionId VARCHAR(20)` của schema gốc nên gây lỗi cắt chuỗi 8152 → **loại khỏi seed**, còn **38** FunctionId; để lại comment giải thích trong V002; mở rộng cột là việc riêng (ngoài N7-1). **Không tạo `tbl_Users`** (SQL không mã hóa được mật khẩu; user `admin` tạo tay như hiện nay), **không đổi** giá trị seed khác, **không log**. Thứ tự V001 → V002.
 - Cả hai file không chứa `CREATE DATABASE`/`USE`.
 
 ## 5. API / giao diện
@@ -94,7 +94,7 @@ Verify chạy thật cần SQL Server 🔑 (máy dev hiện chưa có); chạy t
 | # | Tiêu chí (kiểm tra được) | Loại test |
 |---|---|---|
 | AC1 | `dotnet build BaseRepo.slnx` 0 Error; `bin/.../Migrations/` của Gateway.Api chứa V001, V002 | Build |
-| AC2 | DB `BaseRepo` chưa tồn tại → chạy Gateway: DB được tạo, `SchemaMigration` có 2 dòng (Service=`Gateway`, Version 1 và 2), `tbl_Users` có tài khoản `admin`, Gateway lên bình thường | Thủ công 🔑 |
+| AC2 | DB `BaseRepo` chưa tồn tại → chạy Gateway: DB được tạo, `SchemaMigration` có 2 dòng (Service=`Gateway`, Version 1 và 2), `tbl_Site` có `MAIN`, `tbl_Roles` có `ADMIN`, `tbl_Functions` có đủ 38 FunctionId và `tbl_Role_Function` gán đủ 38 cho `ADMIN` (không gồm `AssignRolePermissions`, xem mục 4), Gateway lên bình thường (không vi phạm FK). `tbl_Users` **không** có admin cho tới khi tạo tay | Thủ công 🔑 |
 | AC3 | Khởi động Gateway lần 2 → log "0 applied, 2 skipped", `SchemaMigration` vẫn 2 dòng, số dòng các bảng không đổi | Thủ công 🔑 |
 | AC4 | DB `BaseRepo` đã có bảng do chạy tay `BaseSQL.sql` + `seed_admin_account.sql`, chưa có `SchemaMigration` → chạy Gateway: không lỗi, dữ liệu cũ không đổi, không nhân đôi admin, `SchemaMigration` có V001, V002 | Thủ công 🔑 |
 | AC5 | Thêm file `V003__test.sql` cố ý lỗi cú pháp → Gateway dừng, log nêu `V003__test.sql` + số lỗi SQL, **không** có dòng V003 trong `SchemaMigration`, các thay đổi của V003 bị rollback | Thủ công 🔑 |

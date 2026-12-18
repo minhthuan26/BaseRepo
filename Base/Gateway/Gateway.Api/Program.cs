@@ -5,6 +5,7 @@ using CommonLibs.Options;
 using CommonLibs.Services;
 using CommonLibs.Utils;
 using Gateway.Infrastructure;
+using Gateway.Infrastructure.Seeding;
 using Gateway.Api.Utils;
 using Microsoft.OpenApi;
 using System.Security.Claims;
@@ -71,6 +72,7 @@ builder.Services.AddCors(options =>
 var app = builder.Build();
 
 await app.RunDatabaseMigrationsAsync();
+await app.SeedAdminAccountAsync();
 
 
 app.UseDynamicLogging();

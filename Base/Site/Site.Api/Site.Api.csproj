@@ -30,4 +30,8 @@
     <Folder Include="Controllers\" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="Migrations\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

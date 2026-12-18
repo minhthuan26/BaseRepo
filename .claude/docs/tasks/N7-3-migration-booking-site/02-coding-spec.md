@@ -1,6 +1,6 @@
 # N7-3 — Migration tự động cho Booking và Site · Coding Spec
 
-- **Trạng thái duyệt:** ⬜ chờ duyệt
+- **Trạng thái duyệt:** ✅ đã duyệt (2026-12-18)
 - **Phụ thuộc:** N7-1 (phải xong trước). Quy ước chung: [N7-1](../N7-1-migration-engine-gateway/02-coding-spec.md) mục 1.
 - **Yêu cầu gốc:** [../N7-migration-database-tu-dong/01-requirement.md](../N7-migration-database-tu-dong/01-requirement.md) (R5, R8, câu hỏi 1)
 

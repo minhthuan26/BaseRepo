@@ -1,5 +1,6 @@
 using CommonLibs.Logging;
 using CommonLibs.Middlewares;
+using CommonLibs.Migrations;
 using CommonLibs.Options;
 using Microsoft.OpenApi;
 using Site.Infrastructure;
@@ -82,6 +83,8 @@ builder.Services.AddCors(options =>
 });
 
 var app = builder.Build();
+
+await app.RunDatabaseMigrationsAsync();
 
 // ==========================================================================
 // CẤU HÌNH HTTP REQUEST PIPELINE

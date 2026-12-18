@@ -2,6 +2,7 @@ using Booking.Infrastructure;
 using Booking.Api.Utils;
 using CommonLibs.Logging;
 using CommonLibs.Middlewares;
+using CommonLibs.Migrations;
 using CommonLibs.Options;
 using Microsoft.OpenApi;
 using System.Security.Claims;
@@ -64,6 +65,8 @@ builder.Services.AddCors(options =>
 });
 
 var app = builder.Build();
+
+await app.RunDatabaseMigrationsAsync();
 
 app.UseDynamicLogging();
 app.UseMiddleware<GlobalExceptionMiddleware>();

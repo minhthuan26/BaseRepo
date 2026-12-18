@@ -19,6 +19,10 @@ var builder = WebApplication.CreateBuilder(args);
 // Cấu hình Serilog tách riêng khỏi appsettings.json — nạp trước khi AddDynamicLogging() đọc section "Serilog"
 builder.Configuration.AddJsonFile("appsettings.Serilog.json", optional: false, reloadOnChange: true);
 
+// Cấu hình hosting (Kestrel + CORS) tách riêng, nằm cạnh .dll để sửa không cần build lại.
+// Section "Kestrel" chỉ có tác dụng khi không host trên IIS InProcess; "Cors" có tác dụng ở mọi kiểu host.
+builder.Configuration.AddJsonFile("appsettings.Hosting.json", optional: false, reloadOnChange: true);
+
 // ==========================================================================
 // ĐĂNG KÝ SERVICES (DI CONTAINER)
 // ==========================================================================
@@ -48,18 +52,6 @@ builder.Services.AddSwaggerGen(options =>
 });
 
 builder.Services.AddGatewayInfrastructure(builder.Configuration);
-// Cấu hình Kestrel lắng nghe port 80 và 443
-builder.WebHost.ConfigureKestrel(options =>
-{
-    // Lắng nghe HTTP thông thường
-    options.ListenAnyIP(80);
-
-    // Lắng nghe HTTPS bảo mật (Yêu cầu Server cần cài sẵn chứng chỉ SSL hợp lệ)
-    //options.ListenAnyIP(443, listenOptions =>
-    //{
-    //    listenOptions.UseHttps();
-    //});
-});
 // Cấu hình Bảo mật
 builder.Services.AddAuthentication("Bearer").AddJwtBearer();
 builder.Services.AddAuthorization(options =>
@@ -73,15 +65,19 @@ builder.Services.AddReverseProxy()
     .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));
 
 
-// Cấu hình CORS
+// Cấu hình CORS — danh sách origin đọc từ appsettings.Hosting.json ("Cors:AllowedOrigins"); rỗng = từ chối mọi origin
+var corsOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowSpecificOrigins", policy =>
     {
-        policy.WithOrigins("http://localhost:3000")
-              .AllowAnyHeader()
-              .AllowAnyMethod()
-              .AllowCredentials();
+        if (corsOrigins.Length > 0)
+        {
+            policy.WithOrigins(corsOrigins)
+                  .AllowAnyHeader()
+                  .AllowAnyMethod()
+                  .AllowCredentials();
+        }
     });
 });
 

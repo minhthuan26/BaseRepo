@@ -13,6 +13,10 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Configuration.AddJsonFile("appsettings.Serilog.json", optional: false, reloadOnChange: true);
 
+// Cấu hình hosting (Kestrel + CORS) tách riêng, nằm cạnh .dll để sửa không cần build lại.
+// Section "Kestrel" chỉ có tác dụng khi không host trên IIS InProcess; "Cors" có tác dụng ở mọi kiểu host.
+builder.Configuration.AddJsonFile("appsettings.Hosting.json", optional: false, reloadOnChange: true);
+
 builder.AddDynamicLogging();
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
@@ -40,11 +44,6 @@ builder.Services.AddSwaggerGen(options =>
 
 builder.Services.AddBookingInfrastructure(builder.Configuration);
 
-builder.WebHost.ConfigureKestrel(options =>
-{
-    options.ListenAnyIP(8003);
-});
-
 builder.Services.AddAuthentication("Bearer").AddJwtBearer();
 builder.Services.AddAuthorization(options =>
 {
@@ -53,14 +52,19 @@ builder.Services.AddAuthorization(options =>
         && context.User.Claims.Any(c => c.Type == ClaimTypes.Role)));
 });
 
+// CORS — danh sách origin đọc từ appsettings.Hosting.json ("Cors:AllowedOrigins"); rỗng = từ chối mọi origin
+var corsOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowSpecificOrigins", policy =>
     {
-        policy.SetIsOriginAllowed(origin => true)
-              .AllowAnyHeader()
-              .AllowAnyMethod()
-              .AllowCredentials();
+        if (corsOrigins.Length > 0)
+        {
+            policy.WithOrigins(corsOrigins)
+                  .AllowAnyHeader()
+                  .AllowAnyMethod()
+                  .AllowCredentials();
+        }
     });
 });
 

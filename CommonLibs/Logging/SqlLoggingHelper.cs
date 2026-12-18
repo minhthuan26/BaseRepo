@@ -67,7 +67,7 @@ namespace CommonLibs.Logging
         private static object? SanitizeValue(string name, object? value)
         {
             if (SensitiveDataMasker.IsSensitiveKey(name))
-                return "***";
+                return SensitiveDataMasker.MaskedValue;
 
             if (value == null || value == DBNull.Value)
                 return null;
@@ -96,7 +96,8 @@ namespace CommonLibs.Logging
             if (parameters.Count == 0)
                 return "(none)";
 
-            return string.Join(" ", parameters.Select(kv => $"DECLARE @{kv.Key} {ToSqlDeclaration(kv.Value)};"));
+            // Mỗi DECLARE một dòng (kể cả dòng cuối) để copy vào SSMS dễ đọc, câu SQL bắt đầu ở dòng mới.
+            return string.Concat(parameters.Select(kv => $"DECLARE @{kv.Key} {ToSqlDeclaration(kv.Value)};{Environment.NewLine}"));
         }
 
         private static string ToSqlDeclaration(object? value)

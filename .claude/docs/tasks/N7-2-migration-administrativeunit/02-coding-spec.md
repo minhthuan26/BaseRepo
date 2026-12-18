@@ -1,6 +1,6 @@
 # N7-2 — Migration tự động cho AdministrativeUnit · Coding Spec
 
-- **Trạng thái duyệt:** ⬜ chờ duyệt
+- **Trạng thái duyệt:** ✅ đã duyệt (2026-12-18)
 - **Phụ thuộc:** N7-1 (phải xong, build xanh, review APPROVE trước khi làm). Quy ước chung: [N7-1](../N7-1-migration-engine-gateway/02-coding-spec.md) mục 1.
 - **Yêu cầu gốc:** [../N7-migration-database-tu-dong/01-requirement.md](../N7-migration-database-tu-dong/01-requirement.md) (R8, R9, câu hỏi 5)
 

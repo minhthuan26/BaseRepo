@@ -1,63 +1,74 @@
 # N11-1 — Che dữ liệu nhạy cảm trong log · Bàn giao
 
-- **Ngày:** 2026-12-13 · **Trạng thái:** 🟡 đã code và review, **chưa test** · **Sprint:** — (chạy lẻ bằng `/task-run`)
+- **Ngày:** 2026-12-19 · **Trạng thái:** ✅ xong (task con của N11, N11 vẫn 🟡) · **Sprint:** —
 
 ## 1. Tóm tắt
-Log HTTP của cả 4 service (dùng chung `CommonLibs`) giờ che giá trị nhạy cảm trong body và query string trước khi ghi. Body của đăng nhập, gia hạn token, đổi/đặt lại mật khẩu và import user không được ghi. Tên bị coi là nhạy cảm: tên **chứa** `password`, `token`, `secret`, `authorization`, `apikey`, `connectionstring`, `otp` (không phân biệt hoa thường). Theo đọc code, response trả client không đổi; chưa kiểm chứng khi chạy.
+Mọi đường log HTTP của 4 service giờ che giá trị nhạy cảm trong body và query string, và không ghi body của các API mật khẩu/token. Danh sách từ khoá nhạy cảm (`password`, `token`, `secret`, `authorization`, `apikey`, `connectionstring`, `otp`) nằm ở một chỗ (`SensitiveDataMasker`) và được log SQL dùng chung. Response trả client không đổi. Lỗi ở bước che/log không còn làm request trả 500.
 
 ## 2. Giải thích luồng xử lý
-```
-Request → middleware log (UseDynamicLogging: Serilog hoặc Log4net)
-        → GlobalExceptionMiddleware → Controller
-        ← middleware log ghi response
-```
-1. `SensitiveDataMasker.IsBodyLoggingDisabled(path)`: path kết thúc bằng `/authorization/login`, `/authorization/renew-token`, `/change-password`, `/reset-password`, `/import-users` thì không đọc, không ghi body hai chiều.
-2. Request body: nếu content type thuộc loại được log thì đọc, `MaskBody`, rồi mới `TrimBody`; loại khác (multipart…) ghi `[body not logged]`.
-3. `MaskBody`: JSON được duyệt đệ quy, property nhạy cảm thành `***`; form-urlencoded che theo tên tham số; JSON lỗi (kể cả trùng key) hoặc content type khác trả `[body not logged]`.
-4. Response body: đọc vào biến tạm, chỉ gán kết quả đã che và cắt.
-5. `QueryString` đi qua `MaskQueryString` (kết quả không còn dấu `?` đầu).
-6. Khi có exception, `GlobalExceptionMiddleware` áp cùng quy tắc cho body và query.
-7. Log tham số SQL (`SqlLoggingHelper`) dùng chung danh sách từ khoá.
+Thuật ngữ: **mask** = thay giá trị bằng `***`; **body không ghi** = log chỉ có `[body not logged]` hoặc rỗng.
 
-Không có truy vấn DB, không đổi kiểm tra quyền.
+```
+Request → Serilog/Log4net middleware (CommonLibs/Logging)
+   │  path nhạy cảm?  ── có ──► không đọc request/response body
+   │       │ không
+   │  Content-Type JSON/form? ── không ──► "[body not logged]"
+   │       │ có
+   │  đọc body → MaskBody (JSON đệ quy / form) → TrimBody (cắt sau khi che) → log
+   │  QueryString → MaskQueryString → log
+   ▼
+ next() → Controller (không bị đổi)
+   ▼ (nếu có exception)
+ GlobalExceptionMiddleware: cùng quy tắc cho RequestBody + QueryString trong log lỗi
+ SQL: SqlLoggingHelper.GetSafeParameters → IsSensitiveKey → "***"
+```
+
+Chi tiết theo code:
+1. **Path nhạy cảm** — `SensitiveDataMasker.IsBodyLoggingDisabled` (`SensitiveDataMasker.cs:57`): path kết thúc bằng `/authorization/login`, `/authorization/renew-token`, `/change-password`, `/reset-password`, `/import-users`, không phân biệt hoa thường, nên tiền tố Gateway vẫn khớp. Được gọi ở `SerilogExtension.cs:96`, `Log4netExtension.cs:89`, `GlobalExceptionMiddleware.cs:47`. Khi true thì không đọc body request lẫn response.
+2. **Chọn nội dung** — `IsJsonOrFormContentType`; ngoài JSON/form-urlencoded (multipart, xml, text) ghi `[body not logged]` (`SerilogExtension.cs:140`, `Log4netExtension.cs:130`).
+3. **Che body** — `MaskBody` (`SensitiveDataMasker.cs:87`): JSON qua `MaskJsonBody` (`:142`) và `MaskJsonNode` (`:164`) duyệt đệ quy object/array, property có tên **chứa** từ khoá thì cả giá trị (kể cả object/array) thành `***`; form-urlencoded che theo tên tham số. JSON hỏng hoặc bất kỳ exception nào → `[body not logged]` (fail-closed).
+4. **Cắt độ dài sau khi che** — `TrimBody` (`:112`), nên trường mật khẩu ở cuối body dài vẫn bị che.
+5. **Query string** — `MaskQueryString` (`:69`), giữ `?`, che theo tên đã decode: `?access_token=xyz&page=1` → `?access_token=***&page=1`. Gọi ở `SerilogExtension.cs:204`, `Log4netExtension.cs:208`, `GlobalExceptionMiddleware.cs:106`.
+6. **Không làm hỏng request** — khối đọc/che request body ở Serilog (`:113-149`) và Log4net (`:103-139`) có try/catch riêng, lỗi thì ghi `SelfLog`/`_logger.Warn` rồi tiếp tục; `Position = 0` reset trong `finally`. Response được `Seek(0)` trước và sau khi đọc rồi mới copy về client.
+7. **Log lỗi** — `GlobalExceptionMiddleware.cs:47-80`: chỉ đọc khi body seekable, trong try/catch.
+8. **Tham số SQL** — `SqlLoggingHelper.cs:69` dùng chung `IsSensitiveKey` (thêm `otp`).
+9. **Phần thêm ngoài spec theo yêu cầu người dùng:** `BuildDeclareStatements` (`SqlLoggingHelper.cs:94`) giờ xuống dòng sau mỗi `DECLARE` (kể cả dòng cuối), và `BaseDbContext.ExecuteLoggedAsync` ghi thêm tên database (`On {Database}`).
 
 ## 3. File đã thay đổi
 | Đường dẫn | Vai trò |
 |---|---|
-| `CommonLibs/Logging/SensitiveDataMasker.cs` (mới) | Danh sách từ khoá và các hàm che |
-| `CommonLibs/Logging/SerilogExtension.cs` | Áp dụng cho log Serilog |
-| `CommonLibs/Logging/Log4netExtension.cs` | Áp dụng cho log log4net |
-| `CommonLibs/Middlewares/GlobalExceptionMiddleware.cs` | Áp dụng cho log lỗi |
-| `CommonLibs/Logging/SqlLoggingHelper.cs` | Dùng danh sách chung |
+| `CommonLibs/Logging/SensitiveDataMasker.cs` | Mới: danh sách từ khoá, che body/query, path bị chặn body |
+| `CommonLibs/Logging/SerilogExtension.cs` | Dùng masker cho request/response body, query; try/catch riêng cho request body |
+| `CommonLibs/Logging/Log4netExtension.cs` | Như Serilog |
+| `CommonLibs/Middlewares/GlobalExceptionMiddleware.cs` | Dùng masker cho body và query trong log lỗi |
+| `CommonLibs/Logging/SqlLoggingHelper.cs` | Dùng chung từ khoá; `BuildDeclareStatements` xuống dòng sau mỗi `DECLARE` (ngoài spec) |
+| `CommonLibs/BaseDbContext/BaseDbContext.cs` | Ngoài spec: thêm tên database vào 3 log SQL (sửa lệch tham số `{Database}`) |
 
 ## 4. Thay đổi DB
 Không.
 
 ## 5. Cách chạy và kiểm tra
-- Build: `dotnet build BaseRepo.slnx` → 0 Error.
-- Kiểm tra tay (chưa làm), xem file trong `Logs/` sau mỗi bước:
-  1. Login, đổi mật khẩu, renew token, kể cả trường hợp lỗi: log không có body.
-  2. Gọi API kèm `?access_token=xyz&page=1`: log ghi `access_token=***&page=1`.
-  3. POST JSON có `password` lồng trong object/array: log ghi `***`.
-  4. POST JSON trùng key hoặc hỏng: request không lỗi 500 do logging, log ghi `[body not logged]`.
-  5. So response client nhận được với trước khi đổi.
+- Build/test: `dotnet build BaseRepo.slnx` — người dùng tự chạy. Không có test project nên không có `dotnet test` cho task này.
+- Kiểm tra thủ công (AC5, AC6): login, đổi mật khẩu, renew-token (kể cả request lỗi) không có body trong log; request có `?access_token=...` ra `***`; response client không đổi.
 
 ## 6. Kết quả kiểm chứng
-- Test: bỏ qua theo yêu cầu (xem `04-test-report.md`).
-- Review: vòng 1 REQUEST_CHANGES (1 blocker, 1 minor), vòng 2 APPROVE, chỉ đọc code (xem `05-review.md`).
-- Đường lùi: revert commit của task.
+- Test: người dùng báo đã tự build và test (xem `04-test-report.md`, không có số liệu chi tiết; Claude chưa tự kiểm chứng).
+- Review: APPROVE vòng 2 (vòng 1 `REQUEST_CHANGES` vì 1 major đã sửa), xem `05-review.md`. Review chỉ đọc code.
+- Lưu ý: hai thay đổi ngoài spec ở mục 2.9 được thêm sau khi review APPROVE nên **chưa qua review**.
 
 ## 7. Rủi ro và lưu ý
-- AC1–AC6 chưa kiểm chứng khi chạy.
-- `GlobalExceptionMiddleware` cắt body ở 5000 ký tự cố định, không đọc `LoggingOptions.MaxBodyLength`.
-- Body `text/plain`, XML và multipart không còn được ghi.
-- File log cũ vẫn có thể chứa mật khẩu/token dạng thường (ngoài phạm vi spec).
-- Message của exception không được che (ngoài phạm vi spec).
+- Body `application/xml` và `text/plain` trước đây được log, giờ chỉ ghi `[body not logged]` (theo spec).
+- Khớp từ khoá theo "chứa", nên key như `footprint` (chứa `otp`) bị che thừa. Chấp nhận.
+- `GlobalExceptionMiddleware` cắt body ở 5000 ký tự cố định, không theo `MaxBodyLength`.
+- Log SQL `failed` trong `BaseDbContext` không còn kèm tham số và câu SQL, làm mất thông tin debug khi SQL lỗi. Cần xác nhận có chủ ý không.
+- Model `gemini-4-hydrogen-medium` bị `agy` cảnh báo "not found", chưa rõ model thực tế đã dùng.
+- **Đã gộp với bản N11-1 làm trước (2026-12-13, commit `4639569`, nhánh `feature/N11-1-che-du-lieu-nhay-cam-trong-log`, test bị bỏ qua).** Hai bản gần tương đương; lịch sử bản cũ được giữ qua merge commit, các cải tiến của bản này (try/catch riêng cho đọc body, `IsJsonOrFormContentType`, che rồi mới cắt trong masker) nằm ở commit chồng lên. Tài liệu `03`–`06` của bản cũ bị thay bằng bản này, bản cũ xem trong git history.
+- Nhánh gộp: `feature/N11-1-gop-che-log`. Chưa push.
 
 ## 8. Việc tồn đọng / đề xuất tiếp theo
-- Chạy kiểm tra tay mục 5 hoặc viết unit test AC1–AC4 (cần M1) trước khi đánh ✅.
-- N13 (đề xuất, chưa kiểm chứng): Gateway có thể ghi URL đích của YARP kèm query string chưa che; nên xử lý trước khi N8 truyền `access_token` trên query.
-- Đề xuất nhỏ: comment vì sao `MaskJson` bắt `Exception`.
+- M1 (test project xUnit) rồi thêm unit test cho AC1–AC4 và ca biên: surrogate lẻ, JSON lồng sâu, key trùng, form-urlencoded.
+- Xem lại log `failed` của `BaseDbContext`.
+- Phần còn lại của N11 (N11-2 → N11-8) chưa làm.
 
 ## 9. Liên kết
-- Yêu cầu: `../N11-analyzer-do-performance/01-requirement.md` · Spec: `02-coding-spec.md`
+- Yêu cầu: `../N11-analyzer-do-performance/01-requirement.md` · Spec: `02-coding-spec.md` · Log: `03-implementation-log.md` · Test: `04-test-report.md` · Review: `05-review.md`

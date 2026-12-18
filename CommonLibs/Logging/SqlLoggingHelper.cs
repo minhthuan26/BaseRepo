@@ -7,11 +7,6 @@ namespace CommonLibs.Logging
 {
     internal static class SqlLoggingHelper
     {
-        private static readonly string[] SensitiveNames =
-        {
-            "password", "token", "secret", "authorization", "connectionstring", "apikey"
-        };
-
         public static IReadOnlyDictionary<string, object?> GetSafeParameters(object? parameters)
         {
             var result = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
@@ -71,7 +66,7 @@ namespace CommonLibs.Logging
 
         private static object? SanitizeValue(string name, object? value)
         {
-            if (SensitiveNames.Any(sensitive => name.Contains(sensitive, StringComparison.OrdinalIgnoreCase)))
+            if (SensitiveDataMasker.IsSensitiveName(name))
                 return "***";
 
             if (value == null || value == DBNull.Value)

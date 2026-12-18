@@ -32,3 +32,4 @@ Mỗi sprint khi đóng sẽ có một version và một git tag `sprint-<số>`
 - 2026-12-13 — N11: thêm Analyzer (đo performance API), nháp yêu cầu; N12: đề xuất xử lý queue heartbeat không có consumer.
 - 2026-12-13 — N11: chốt yêu cầu, tách 8 task và viết spec (chờ duyệt).
 - 2026-12-13 — N11: người dùng duyệt 8 spec (N11-1..N11-8); chưa code.
+- 2026-12-13 — N11-1 (che dữ liệu nhạy cảm trong log): code xong (1 vòng sửa sau review), build 0 Error, review APPROVE; bỏ bước Test theo yêu cầu nên giữ 🟡. Thêm đề xuất N13 (log YARP). Xem `tasks/N11-1-che-du-lieu-nhay-cam-trong-log/06-handover.md`. Chưa commit.

@@ -42,31 +42,44 @@ public sealed class GlobalExceptionMiddleware
             ?? context.Request.Headers["X-Correlation-ID"].FirstOrDefault()
             ?? string.Empty;
 
+        var bodyLoggingDisabled = SensitiveDataMasker.IsBodyLoggingDisabled(context.Request.Path.Value);
         string requestBody = string.Empty;
 
-        try
+        if (!bodyLoggingDisabled)
         {
-            if (context.Items.TryGetValue("RequestBody", out var body))
+            try
             {
-                requestBody = body?.ToString() ?? string.Empty;
+                if (context.Items.TryGetValue("RequestBody", out var body))
+                {
+                    requestBody = body?.ToString() ?? string.Empty;
+                }
+                else if (context.Request.Body.CanSeek)
+                {
+                    context.Request.Body.Position = 0;
+
+                    using var reader = new StreamReader(
+                        context.Request.Body,
+                        Encoding.UTF8,
+                        leaveOpen: true);
+
+                    requestBody = await reader.ReadToEndAsync();
+
+                    context.Request.Body.Position = 0;
+                }
+
+                if (!string.IsNullOrWhiteSpace(requestBody))
+                {
+                    requestBody = SensitiveDataMasker.MaskBody(requestBody, context.Request.ContentType);
+                    if (requestBody.Length > 5000)
+                    {
+                        requestBody = requestBody[..5000] + "...(trimmed)";
+                    }
+                }
             }
-            else if (context.Request.Body.CanSeek)
+            catch
             {
-                context.Request.Body.Position = 0;
-
-                using var reader = new StreamReader(
-                    context.Request.Body,
-                    Encoding.UTF8,
-                    leaveOpen: true);
-
-                requestBody = await reader.ReadToEndAsync();
-
-                context.Request.Body.Position = 0;
+                requestBody = "[Unable to read request body]";
             }
-        }
-        catch
-        {
-            requestBody = "[Unable to read request body]";
         }
 
         var requestHeaders = context.Request.Headers.ToDictionary(
@@ -87,7 +100,7 @@ public sealed class GlobalExceptionMiddleware
            .ForContext("TraceId", traceId)
            .ForContext("RequestMethod", context.Request.Method)
            .ForContext("RequestPath", context.Request.Path.ToString())
-           .ForContext("QueryString", context.Request.QueryString.ToString())
+           .ForContext("QueryString", SensitiveDataMasker.MaskQueryString(context.Request.QueryString.ToString()))
            .ForContext("RequestHeaders", requestHeaders, true)
            .ForContext("RequestBody", requestBody, destructureObjects: true)
            .ForContext("StatusCode", context.Response.StatusCode);
